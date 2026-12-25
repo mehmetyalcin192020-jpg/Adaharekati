@@ -1,0 +1,92 @@
+/* Çizici, kamera, ışıklar, gökyüzü ve görüntü işleme */
+import * as THREE from 'three';
+import { createPost } from './post.js';
+import { isTouch } from './utils.js';
+import { tex } from './assets.js';
+import { G } from './state.js';
+
+/* ---------- çizici ve kalite ---------- */
+export const LOW = isTouch;
+export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping; // ton eşleme son geçişte yapılır
+document.body.prepend(renderer.domElement);
+export const scene = new THREE.Scene();
+export const camera = new THREE.PerspectiveCamera(75, 1, .04, 900);
+camera.rotation.order = 'YXZ'; scene.add(camera);
+
+const post = createPost(renderer, scene, camera, LOW), grade = post.grade;
+let ratio = Math.min(devicePixelRatio, LOW ? 1.25 : 1.5), scale = 1;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio * scale); renderer.setSize(w, h); post.resize(w, h, ratio * scale); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* kare süresi uzarsa önce çözünürlüğü, sonra huzmeleri, ortam gölgesini, gölge sıklığını ve parlamayı kıs */
+let still = false; // güneşsiz mekân: gölge haritası çizilmez
+let acc = 0, cnt = 0, frame = 0, thrifty = LOW;
+export function adapt(ms) {
+  if (ms > 120) return; acc += ms; if (++cnt < 90) return; const avg = acc / cnt, S = post.S; acc = cnt = 0; if (avg <= 23) return;
+  if (scale > .8) { scale = Math.max(.72, scale * .86); resize(); }
+  else if (S.rays) S.rays = false; else if (S.ao) S.ao = false; else if (!thrifty) thrifty = true;
+  else if (scale > .6) { scale = Math.max(.6, scale * .86); resize(); } else if (avg > 30) S.bloom = false;
+}
+/** @param hurt düşük can solgunluğu 0..1  @param hit yeni yenen darbenin sarsıntısı 0..1 */
+export function render(time, hurt, hit = 0) {
+  grade.time.value = time; grade.hurt.value = hurt; grade.hit.value = hit; cloud.x = time * .011; cloud.y = time * .006;
+  renderer.shadowMap.autoUpdate = !still && (!thrifty || frame++ % 2 == 0); post.render(sunDir);
+}
+
+/* ---------- bulut gölgeleri: bütün ışık alan malzemelerin güneş ışığını yavaşça dolaşan lekelerle kısar ---------- */
+const cloud = { x: 0, y: 0, z: 0 }, CH = THREE.ShaderChunk; // z: koyuluk
+for (const n of ['physical', 'lambert', 'phong']) THREE.ShaderLib[n].uniforms.cloud = { value: cloud }; // düz nesne kopyalanmaz: tüm malzemeler aynısını görür
+CH.lights_pars_begin = `uniform vec3 cloud;
+float clH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float clN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(clH(i),clH(i+vec2(1.,0.)),f.x),mix(clH(i+vec2(0.,1.)),clH(i+1.),f.x),f.y);}
+float clShade(vec3 v){if(cloud.z<=0.)return 1.;vec3 w=cameraPosition+(vec4(-v,0.)*viewMatrix).xyz;vec2 p=w.xz*.024+cloud.xy;return 1.-cloud.z*smoothstep(.46,.72,clN(p)*.68+clN(p*2.3+7.)*.32);}
+` + CH.lights_pars_begin;
+CH.lights_fragment_begin = CH.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= clShade( vViewPosition );');
+
+/* ---------- ışık ---------- */
+export const hemi = new THREE.HemisphereLight(0xffffff, 0x665533, .25); scene.add(hemi);
+export const sun = new THREE.DirectionalLight(0xffffff, 3); const SH = LOW ? 30 : 36;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(LOW ? 1536 : 3072);
+Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 170 });
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
+export const sunDir = new THREE.Vector3(0, 1, 0), sunColor = new THREE.Color();
+const Ls = new THREE.Vector3(), Lu = new THREE.Vector3();
+/** gölge alanı oyuncuyu izler; titremesin diye doku adımına oturtulur */
+export function followSun() {
+  const st = SH * 2 / sun.shadow.mapSize.x; Ls.set(-sunDir.z, 0, sunDir.x).normalize(); Lu.crossVectors(sunDir, Ls);
+  const fx = -Math.sin(camera.rotation.y) * SH * .55, fz = -Math.cos(camera.rotation.y) * SH * .55, p = sun.target.position.set(camera.position.x + fx, G.groundY(camera.position.x, camera.position.z), camera.position.z + fz);
+  const a = p.dot(Ls), b = p.dot(Lu); p.addScaledVector(Ls, Math.round(a / st) * st - a).addScaledVector(Lu, Math.round(b / st) * st - b);
+  sun.position.copy(p).addScaledVector(sunDir, 80);
+}
+
+/* ---------- gökyüzü ---------- */
+export const skyU = { sky: { value: null }, rot: { value: 0 }, gain: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) }, haze: { value: new THREE.Color() }, sunD: { value: sunDir }, sunC: { value: new THREE.Color() }, disc: { value: 1 } };
+/** Fotoğraf gökyüzü: yarım küre dokusu, y/(1-y) ile yüksek aralığa açılır */
+export const SKY = `uniform sampler2D sky;uniform float rot,gain;uniform vec3 tint,haze,sunD,sunC;
+vec3 skyAt(vec3 d,float bias){float e=asin(clamp(d.y,-1.,1.))/1.5707963;vec2 u=vec2(fract(atan(d.z,d.x)/6.2831853+rot),clamp(e,.004,.996));
+ vec3 y=textureGrad(sky,u,vec2(bias/4096.,0.),vec2(0.,bias/1024.)).rgb;vec3 c=min(y/(1.004-y),12.)*gain*tint;return mix(haze,c,smoothstep(-.005,.16,d.y));}`;
+export const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU, vertexShader: 'varying vec3 p;void main(){p=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `${SKY}uniform float disc;varying vec3 p;void main(){vec3 d=normalize(p);vec3 c=skyAt(d,1.);float s=max(dot(d,sunD),0.);c+=sunC*disc*(smoothstep(.99965,.9999,s)*14.+pow(s,700.)*1.1+pow(s,40.)*.12);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}`,
+});
+const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), skyMat); dome.frustumCulled = false; dome.renderOrder = -1; dome.onBeforeRender = (r, s, c) => { dome.position.setFromMatrixPosition(c.matrixWorld); dome.updateMatrixWorld(); dome.modelViewMatrix.multiplyMatrices(c.matrixWorldInverse, dome.matrixWorld); };
+scene.add(dome);
+
+/* gökyüzünden çevre ışığı */
+const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); let envRT;
+const envGround = new THREE.Mesh(new THREE.CircleGeometry(90, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false })); envGround.position.y = -5;
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), skyMat), envGround);
+
+/** Bölümün gökyüzünü, güneşini, sisini ve renk düzenini kurar */
+export function setMood(i, L) {
+  const el = L.el * Math.PI / 180, az = L.az * Math.PI / 180; sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  const st = tex[L.sky ?? 'gok' + i]; skyU.sky.value = st; st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true; still = !!L.noSun; skyU.rot.value = L.skySun - L.az / 360; skyU.gain.value = L.skyGain; skyU.tint.value.set(...L.skyTint); skyU.haze.value.set(...L.haze); skyU.sunC.value.set(L.sun); skyU.disc.value = L.disc;
+  sun.color.set(L.sun); sun.intensity = L.int; sunColor.copy(sun.color); hemi.intensity = L.hemi; hemi.color.setRGB(...L.hemiC); hemi.groundColor.set(L.sand);
+  scene.fog = new THREE.Fog(new THREE.Color().setRGB(...L.haze), ...L.fog);
+  /* çevre haritasında güneş diski yok: onu yönlü ışık veriyor */
+  const d = skyU.disc.value; skyU.disc.value = 0; skyU.gain.value = L.skyGain * L.env; envGround.material.color.set(L.sand).multiplyScalar(L.bounce); envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 200); skyU.disc.value = d; skyU.gain.value = L.skyGain;
+  scene.environment = envRT.texture;
+  cloud.z = L.cloud; const g = grade; g.exposure.value = L.exp; g.lift.value.set(...L.lift); g.gain.value.set(...L.gain); g.sat.value = L.sat; g.con.value = L.con; g.vig.value = L.vig; post.bloom.strength = L.bloom; post.rayC.set(L.sun).multiplyScalar(L.rays);
+}

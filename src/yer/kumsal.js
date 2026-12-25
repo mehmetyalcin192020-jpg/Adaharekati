@@ -1,0 +1,57 @@
+/* 1. Çıkarma Kumsalı */
+import { lerp, sm } from '../world.js';
+import { yamac, kiyi, siper, cukur, kenarli } from '../yan.js';
+
+const PI = Math.PI, v0 = () => 0;
+export default {
+  name: 'Çıkarma Kumsalı', desc: 'Demir engellerle dolu kıyı, kum tepelerine açılan siperler, uçurum yolu ve balıkçı iskelesi.',
+  turns: [[70, 22], [90, -48], [80, 60], [100, -52], [90, 58], [110, -62], [80, 50], [90, -40]],
+  models: ['cikarma', 'torba', 'siginak', 'kule', 'cadir', 'kamyon', 'tank', 'lastik', 'kayalik1', 'kayalik2', 'kutuk2'], texs: ['kaya', 'tahta', 'pas', 'bduvar', 'beton', 'tugla', 'cuval', 'oluklu'],
+  sky: 'ikindi', skySun: .6001, az: -152, el: 24, skyGain: 1.15, skyTint: [1, .98, .95], haze: [.66, .66, .64], sun: 0xffdfb4, int: 4.4, hemi: .85, hemiC: [.6, .72, .95], fog: [45, 330], exp: 1.16, rays: .45, cloud: .4, sand: 0xc8b48c, tuft: 0xb9b870, lamps: true, lampK: 1.4, rockC: 0xcfc2ae,
+  ground: { a: 'kum', b: 'cim', c: 'kaya', ca: 0xd9c49a, cb: 0x9a9a62, sa: 3.2, sb: 3, sc: 7 }, water: { seaA: 0x3aa6a0, seaB: 0x0e4560, spark: 1.1, waves: 1.05 }, verge: kenarli(1),
+  base: s => sm(400, 560, s) * 6.2 - sm(1060, 1190, s) * 5.2 + sm(1470, 1580, s) * 3, side: [kiyi(-7, .07, 1), yamac(9, 13)],
+  bina: [['batarya', 300, 1], ['batarya', 700, 1], ['balikci', 880, 1], ['balikci', 1040, 1], ['balikci', 1112, -1], ['balikci', 1185, 1], ['batarya', 1535, 1]],
+  zones: [
+    ['kiyi', 400, { name: 'Kumsal', w: [12, 11], rough: 2, side: [kiyi(-7, .055, 0), yamac(9, 12)], floor: cukur(19, 3, .7), verge: v0 }],
+    ['mevzi', 170, { name: 'Kum tepesi siperleri', w: 3.4, rough: .5, side: [siper(1.9, 3, 8), siper(2.1, 5, 10)], verge: v0 }],
+    ['yamacyol', 420, { name: 'Uçurum yolu', w: [8, 8], rough: 2, side: [(s, o, i, W) => -sm(1, 5, o) * W.base(s) * .95 - sm(5, 16, o) * 6, yamac(8, 16)] }],
+    ['koy', 260, { name: 'Balıkçı köyü', w: 10, rough: 1.5, side: [kiyi(-6, .1, 1), yamac(7, 14, 1.2, 4)], verge: kenarli(2.5) }],
+    ['iskele', 190, { name: 'İskele', w: 1.95, rough: 0, side: [(s, o) => -3.4 - sm(0, 9, o) * 1.5, (s, o) => -3.4 - sm(0, 9, o) * 1.5], floor: () => -3.4, verge: v0, noTube: true }],
+    ['karargah', 210, { name: 'Kıyı bataryası', w: 9, rough: 1.5, side: [yamac(4, 16), yamac(9, 14)] }],
+  ],
+  build: {
+    kiyi(a, b, K, W) {
+      K.siperler(a + 14, b, 14, [(s, l, r) => { K.kirpi(s, l); K.kirpi(s + .6, l + 1.9); }, (s, l, r) => K.torba(s, l, r, 2), (s, l, r) => K.tomruk(s, l, PI / 2 + r, 3), (s, l, r) => K.yuva(s, l, r), (s, l) => K.kaya(s, l, 1.7), (s, l) => K.sandik(s, l)]);
+      for (let s = a + 10; s < b; s += 15) { const e = W.edges(s); for (let k = 0; k < 3; k++) K.kirpi(s + W.rr(-5, 5), e[0] - W.rr(1, 12), W.rr(.9, 1.2)); if (W.rnd() < .6) K.tel(s, e[1] - W.rr(1, 2.6), PI / 2 + W.rr(-.2, .2), 3); }
+      for (const [s, l, r] of [[34, -30, .15], [120, -34, -.2], [212, -31, .1], [318, -34, -.12]]) W.put('cikarma', s, l, { abs: -1.3, ry: -PI / 2 + r, col: false, blob: false });
+      W.put('tank', 172, 4.6, { ry: 2.6 }); W.put('tank', 330, -4, { ry: .5 }); W.put('lastik', 170, 1.8, { rx: PI / 2, y: .1 }); K.varil(252, 6, 3); K.moloz(332, -4, 5, 14);
+      for (const s of [96, 236, 372]) { const e = W.edges(s); W.put('siginak', s, e[1] + 7, { ry: PI / 2, y: -.6 }); K.torba(s - 5, e[1] + 1, PI / 2, 1); }
+      K.kenar(a, b, .5, (s, l, o, g) => { if (g > 0) W.rnd() < .5 ? K.ot(s, l, 1.2, 7) : K.cali(s, l); else if (o < 7 && W.rnd() < .3) K.kaya(s, l, W.rr(.7, 1.8)); }, 1, 26); K.kenar(a, b, .05, (s, l, o, g) => g > 0 && K.palmiye(s, l), 5, 24, 1); K.icine(a, b, .3, (s, l) => W.put(W.pick(['cakil0', 'dal0']), s, l, { ry: W.rr(0, 6) }), 1);
+    },
+    mevzi(a, b, K, W) {
+      K.kaplama(a + 5, b - 5, 'tahta');
+      for (let s = a + 16, g = 1; s < b - 12; s += 17, g = -g) { const e = W.edges(s), l = g > 0 ? e[1] - 1.25 : e[0] + 1.25; K.torba(s, l, 0, 1); if (W.rnd() < .5) K.sandik(s + 5, l + g * .2, PI / 2); }
+      K.siginak((a + b) / 2, 0, 6.2, 8, { kapi: 1 }); K.kenar(a, b, 1.1, (s, l) => K.ot(s, l, 1.1, 5), 2.5, 22); K.kenar(a, b, .12, (s, l) => K.palmiye(s, l), 6, 26, 1); K.kenar(a + 6, b - 6, .25, (s, l, o, g) => K.tel(s, l, PI / 2, 2), 4, 7);
+    },
+    yamacyol(a, b, K, W) {
+      K.siperler(a + 12, b, 15, [(s, l) => K.kaya(s, l, W.rr(1.5, 2)), (s, l, r) => K.torba(s, l, r, 2), (s, l) => K.kutuk(s, l, PI / 2), (s, l, r) => K.yuva(s, l, r), (s, l) => K.sandik(s, l), (s, l) => K.kirik(s, l, 0, 4, 1.6, 'tugla')]);
+      K.ahsapCit(a + 5, b - 5, s => W.edges(s)[0] + .15); K.kenar(a, b, 1.5, (s, l, o, g) => { if (g > 0 || o < 1.5) K.ot(s, l, 1.3, 8); if (g > 0 && W.rnd() < .25) K.cali(s, l); }, .3, 22); K.kenar(a, b, .16, (s, l, o, g) => g > 0 && K.palmiye(s, l), 2, 26, 1); K.icine(a, b, .5, (s, l, o) => o < 3.4 && K.ot(s, l, .9, 5), .3);
+      for (const s of [a + 60, a + 235]) { const e = W.edges(s); W.put('kayalik2', s, e[0] - 6, { y: -4, ry: s }); W.put('kayalik1', s + 40, e[1] + 6, { y: -1, ry: s * 2 }); W.put('siginak', s + 80, e[1] + 4.5, { ry: PI / 2, y: -.3 }); }
+      W.put('cadir', a + 150, 5.4, { ry: -1.4 }); W.put('cadir', a + 158, 5.6, { ry: -1.7 }); K.varil(a + 154, 2.6, 2); W.put('kamyon', a + 185, -3.8, { ry: .3 }); W.put('kule', a + 300, W.edges(a + 300)[1] + 3, { ry: PI / 2 });
+    },
+    koy(a, b, K, W) {
+      for (let s = a + 14, i = 0; s < b - 8; s += 23, i++) for (const g of [-1, 1]) { const e = W.edges(s), l = g < 0 ? e[0] - 2 : e[1] + 3; if (g < 0 && i % 3 == 2) continue; W.put('kulube', s + g * 3, l, { ry: g > 0 ? PI / 2 : -PI / 2, sc: 2.5, y: -.1 }); W.rnd() < .6 && K.varil(s + 5, l - g * 3.4, 2); }
+      K.siperler(a + 8, b, 15, [(s, l) => K.sandik(s, l), (s, l) => K.tekne(s, l), (s, l, r) => K.tomruk(s, l, PI / 2 + r, 3), (s, l, r) => K.torba(s, l, r, 2), (s, l) => K.varil(s, l, 4)]); K.elektrik(a, b, s => W.edges(s)[1] - .6, 38);
+      K.kenar(a, b, .9, (s, l, o, g) => g > 0 ? K.ot(s, l, 1.3, 6) : o < 3 && K.ot(s, l, 1, 4), .3, 24); K.kenar(a, b, .16, (s, l, o, g) => (g > 0 || o < 3) && K.palmiye(s, l), 1, 24, 1); for (let k = 0; k < 4; k++) K.tekne(a + 40 + k * 55, W.edges(a + 40 + k * 55)[0] - 11, 0, -.35);
+    },
+    iskele(a, b, K, W) {
+      const Y = W.base((a + b) / 2) + .15; K.kopru(a - 7.5, b + 7.5, 0, 4.1, 0, { abs: Y }); for (let s = a + 14, g = 1; s < b - 8; s += 18, g = -g) W.put(W.pick(['sandik1', 'varil', 'sandik2']), s, g * 1.05, { abs: Y + .04, sc: 1.5, col: .55 }), W.put('sandik1', s + 1.1, g * 1.2, { abs: Y + .04, sc: 1.4, col: .5, ry: .3 });
+      for (const [k, g] of [[.22, -1], [.55, 1], [.8, -1]]) { const s = lerp(a, b, k); K.tekne(s, g * 5.4, PI / 2, -.4, true); K.tekne(s + 9, g * 6.6, PI / 2 + .2, -.4, true); }
+    },
+    karargah(a, b, K, W) {
+      K.siperler(a + 26, b - 20, 14, [(s, l, r) => K.yuva(s, l, r), (s, l, r) => K.torba(s, l, r, 2), (s, l) => K.sandik(s, l), (s, l) => { K.kirpi(s, l); K.kirpi(s, l + 2); }, (s, l) => K.kaya(s, l, 1.7)]); K.siginak(a + 70, 0, 9, 10, { kapi: 2 }); K.top(a + 118, 5, -.6); K.top(a + 150, -5, .5); K.siginak(b - 12, 0, 8, 7);
+      W.put('kule', a + 40, W.edges(a + 40)[1] + 2, { ry: PI / 2 }); W.put('kule', b - 40, W.edges(b - 40)[0] - 2, { ry: -PI / 2 }); W.put('kamyon', a + 98, -5, { ry: 2.9 }); for (const g of [0, 1]) K.tel(a + 62, W.edges(a + 62)[g] - (g ? 1.4 : -1.4), 0, 1);
+      K.kenar(a, b, 1.1, (s, l) => K.ot(s, l, 1.3, 7), .5, 22); K.kenar(a, b, .14, (s, l) => K.palmiye(s, l), 3, 24, 1); K.icine(a, b, .4, (s, l, o) => o < 3 && K.ot(s, l, .8, 4), .3);
+    },
+  },
+};

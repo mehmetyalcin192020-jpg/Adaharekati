@@ -1,0 +1,131 @@
+/* Giriş noktası ve oyun döngüsü */
+import * as THREE from 'three';
+import './style.css';
+import { $, clamp, rand, isTouch } from './utils.js';
+import { G, NADES, P } from './state.js';
+import { renderer, scene, camera, render, adapt, followSun } from './scene.js';
+import { loadAssets } from './assets.js';
+import { updateSea } from './sea.js';
+import { wind } from './foliage.js';
+import { LEVELS, buildLevel, updateFronds } from './island.js';
+import { updateGun, land, loadGun } from './gun.js';
+import { RC, updateRecoil } from './recoil.js';
+import { sfx } from './audio.js';
+import { updateEffects, dustRing, jetFx, blood, groundBlood } from './effects.js';
+import { updateTubes, explode, blast } from './tubes.js';
+import { updateNade, throwNade } from './grenade.js';
+import { Soldier, prepLimbs } from './character.js';
+import { reactHit, spawn, updateEnemy, collide, ray, gone, canSee } from './enemies.js';
+import { msg, startWave, startLevel, saveBest, showMenu, menuInfo, shoot } from './game.js';
+import { updateHud } from './hud.js';
+import { closeStory, buildPlace, choose } from './story.js';
+import { updateLook } from './input.js';
+
+const clock = new THREE.Clock();
+let stepAt = 0, wallDist = 9, frameNo = 0;
+
+const JET = .62, DOWN = new THREE.Vector3(0, -1, 0), FROM = new THREE.Vector3(); let glideT = 0;
+/** (x, z) altındaki en yüksek yüzey; y: aramanın başladığı yükseklik */
+function floorAt(x, z, y) { ray.set(FROM.set(x, y, z), DOWN); ray.far = y + .1; return ray.intersectObjects(G.solids.filter(o => !o.userData.crown && o.userData.surf != 'sand'), false)[0]?.point.y ?? 0; }
+/** hikâyede: ayağın hemen altındaki yüzey (rampa, basamak, köprü ya da toprak) */
+function floorStory(x, z, feet) { const g = G.groundY(x, z); ray.set(FROM.set(x, feet + .56, z), DOWN); ray.far = Math.max(.2, feet + .56 - g); return Math.max(g, ray.intersectObjects(G.floors, false)[0]?.point.y ?? -99); }
+const UP = new THREE.Vector3(0, 1, 0);
+function updatePlayer(dt) {
+  const K = G.keys;
+  let x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + G.move.x, z = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0) + G.move.y;
+  const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+  P.moving = l > .15; P.sprint = P.moving && !P.aim && !!(K.ShiftLeft || (isTouch && G.move.y < -.95));
+  P.lean = x;
+  if (P.low && (P.sprint || P.air || P.taps)) P.low = false; P.duck += ((P.low ? 1 : 0) - P.duck) * (1 - Math.exp(-dt * 13));
+  const sp = (P.aim ? 3 : P.low ? 2.8 : P.sprint ? 8.5 : 5.5) * dt, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+  const cam = camera.position, ox = cam.x, oz = cam.z, feet = P.y - 1.7;
+  cam.x += (x * c + z * s) * sp; cam.z += (-x * s + z * c) * sp; collide(cam, .45, G.story ? feet - G.groundY(ox, oz) : feet, 12 * dt);
+  /* havada ya da bir şeyin üstündeyken engel, nesnenin gerçek yüzeyidir: alçaksa üstüne çıkılır, yüksekse durdurur */
+  const high = feet > .02 || P.vy > 0; let floor = 0;
+  if (G.story) floor = floorStory(cam.x, cam.z, feet);
+  else if (high) {
+    const nz = cam.z, start = feet + 6, ok = () => (floor = floorAt(cam.x, cam.z, start)) <= feet + .5;
+    if (!ok()) { cam.z = oz; if (!ok()) { cam.x = ox; cam.z = nz; if (!ok()) { cam.z = oz; floor = floorAt(ox, oz, feet + .5); } } }
+  }
+  /* zıplama; .4 sn içinde ikinci basış: jetpack (yere inene kadar bir kez) */
+  const tap = P.taps > 0;
+  if (tap && !P.jetUsed && (P.taps > 1 || G.time - P.tapAt < .4)) { P.jet = JET; P.jetUsed = true; P.tapAt = -9; P.vy = Math.max(P.vy, 5); sfx.jet(); land(6); RC.fov.kick(34); dustRing(cam.x, cam.z, 18, 1.8); }
+  else { if (tap) P.tapAt = G.time; if ((K.Space || tap) && !P.air) { P.vy = 5; P.air = true; sfx.jump(); } }
+  P.taps = 0;
+  let thrust = 0;
+  if (P.jet > 0) { P.jet -= dt; P.vy += 31 * dt; thrust = 1; P.shake = Math.max(P.shake, .14); }
+  P.vy -= 15 * dt; if (G.story && P.vy > 0) { ray.set(FROM.set(cam.x, P.y - .2, cam.z), UP); ray.far = .55 + P.vy * dt; if (ray.intersectObjects(G.floors, false).length) { P.vy = 0; P.jet = 0; } } // tavan
+  if (!thrust && P.jetUsed && K.Space && P.vy < -3.6) { P.vy = Math.min(-3.6, P.vy + 40 * dt); thrust = .55; if ((glideT -= dt) < 0) { glideT = .22; sfx.glide(); } }
+  if (thrust) jetFx(cam.x, P.y - 1.05, cam.z, P.yaw, thrust);
+  const v = P.vy, was = P.air, foot = P.y - 1.7 + v * dt, snap = !was && v <= 0 && foot - floor < .3; // snap: çatıdan aşağı yürürken yere yapışık kal
+  if (foot <= floor || snap) {
+    P.y = foot < floor ? Math.min(floor, Math.max(foot, feet + 6 * dt)) + 1.7 : floor + 1.7;
+    if (was && v < -1) { sfx.land(); land(-v); RC.punch.kick(Math.max(v, -12) * .05); if (v < -9) { dustRing(cam.x, cam.z, 16, 1.6); P.shake = Math.max(P.shake, .3); } }
+    P.vy = 0; P.air = false; P.jetUsed = false; P.jet = 0;
+  } else { P.y = foot + 1.7; P.air = true; }
+  if (P.moving && !P.air) { P.bob += sp * 1.7; if (P.bob > stepAt) { stepAt = P.bob + Math.PI; sfx.step(P.sprint); } }
+  P.cool -= dt; if (P.fire) shoot();
+  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) P.ammo = 30; }
+  P.since += dt; if (P.since > 5 && P.hp < 60) P.hp = Math.min(60, P.hp + 8 * dt);
+}
+function updateWave(dt) {
+  const alive = G.enemies.filter(e => !e.dead).length;
+  if (G.breakT > 0) { G.breakT -= dt; if (G.breakT <= 0) startWave(); }
+  else if (G.queue.length) { G.spawnT -= dt; if (G.spawnT <= 0 && alive < 6 + G.level * 2) { spawn(G.queue.shift(), G.diff); G.spawnT = Math.max(.5, 1.6 - G.level * .3 - G.wave * .15); } }
+  else if (!alive) {
+    if (G.wave < 3) { G.breakT = 4; P.hp = Math.min(100, P.hp + 35); P.ammo = 30; P.reload = 0; P.nades = Math.min(NADES.max, P.nades + NADES.wave); msg(`Dalga temizlendi! +35 can, +${NADES.wave} bomba`, 2.5); sfx.tone(440, 880, .3, .12, 'triangle'); }
+    else {
+      saveBest();
+      if (G.level < 2) showMenu('next', 'ADA TEMİZ!', `Sıradaki: ${LEVELS[G.level + 1].name}.`, 'Sonraki bölüm');
+      else showMenu('win', 'ZAFER!', 'Üç adayı da kurtardın.', 'Tekrar oyna');
+    }
+  }
+}
+function update(dt) {
+  updatePlayer(dt); updateTubes(dt); updateNade(dt); G.story ? G.story.tick(dt) : updateWave(dt); if (G.state != 'play') return;
+  G.stop = Math.max(0, G.stop - dt); G.slow = Math.max(0, G.slow - dt); const wdt = G.stop > 0 ? dt * .12 : G.slow > 0 ? dt * .3 : dt; // vuruş anı donması yalnızca düşmanları yavaşlatır
+  G.enemies.forEach(e => updateEnemy(e, wdt));
+  G.enemies = G.enemies.filter(e => { if (gone(e)) { scene.remove(e.g); e.body.dispose(); return false; } return true; });
+  G.pickups = G.pickups.filter(p => {
+    p.rotation.y += 2 * dt; const y = p.userData.y ?? 0; p.position.y = y + .5 + Math.sin(G.time * 4) * .1;
+    if (P.hp < 100 && Math.abs(P.y - 1.7 - y) < 1.5 && Math.hypot(p.position.x - camera.position.x, p.position.z - camera.position.z) < 1.3) { P.hp = Math.min(100, P.hp + 30); sfx.tone(600, 1200, .25, .12, 'sine'); scene.remove(p); return false; } return true;
+  });
+  if (++frameNo % 3 == 0) { ray.set(camera.position, camera.getWorldDirection(new THREE.Vector3())); ray.far = 1.2; wallDist = ray.intersectObjects(G.solids, false)[0]?.distance ?? 9; }
+}
+function frame() {
+  const raw = clock.getDelta(), dt = Math.min(raw, .05), run = G.state != 'pause'; G.time += dt;
+  updateLook(dt); if (G.state == 'play') update(dt);
+  updateSea(G.time); wind.time.value = G.time; updateFronds(dt);
+
+  if (run) updateRecoil(dt); 
+  camera.position.y = P.y - P.duck * .74 + (P.moving && !P.air ? Math.sin(P.bob * 2) * .035 : 0) + RC.punch.x * .25;
+  RC.rattle *= Math.exp(-dt * 22); P.shake = Math.max(0, P.shake - dt * 1.1); const q = P.shake * .06, t = G.time;
+  camera.rotation.set(clamp(P.pitch + RC.p + RC.punch.x * .5 + Math.sin(t * 61) * q + rand(-1, 1) * RC.rattle, -1.5, 1.5), P.yaw + RC.y + Math.cos(t * 53) * q + rand(-1, 1) * RC.rattle * .7, RC.tilt.x * .5 + Math.sin(t * 47) * q * .6);
+  const fov = P.aim && P.reload <= 0 ? 48 : P.jet > 0 ? 88 : P.sprint ? 79 : 75; baseFov += (fov - baseFov) * (1 - Math.exp(-dt * 14)); camera.fov = baseFov + RC.fov.x; camera.updateProjectionMatrix();
+  P.kick = Math.max(0, P.kick - dt * 9);
+  if (run) { updateGun(dt, { x: P.lookX, y: P.lookY }, wallDist); updateEffects(dt, renderer.domElement.height); }
+  P.lookX = P.lookY = 0;
+  updateHud(dt);
+  G.story?.update(dt); camera.updateMatrixWorld(); followSun(); render(G.time, P.hp < 30 && G.state == 'play' ? 1 - P.hp / 30 : 0, P.hurt); adapt(raw * 1000);
+  requestAnimationFrame(frame);
+}
+let baseFov = 75, ready = false;
+
+/* yeniden yayınlanınca bölümü koru */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ level: G.level, score: G.score }));
+/* her asker türünü menü arkasında bir kez çiz: ilk düşman göründüğünde takılma olmasın */
+const kept = [];
+function warm() {
+  ['rusher', 'gunner', 'heavy', 'boss'].forEach((t, i) => { const b = new Soldier(t); b.root.position.set((i - 1.5) * 1.2, 0, -5); b.root.updateMatrixWorld(true); const l = b.sever('faL').o; l.position.set(i, 1, -50); scene.add(b.root, l); kept.push(b, { root: l }); });
+  frame(); kept.forEach(b => scene.remove(b.root)); // kept: malzemeler atılmasın ki derlenen shader bellekte kalsın
+}
+function boot(d) {
+  G.level = d?.level || 0; G.score = d?.score || 0; if (G.state == 'menu') menuInfo(); buildLevel(G.level); camera.position.set(0, 1.7, 0);
+  G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs();
+}
+menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
+loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy())).then(() => {
+  loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
+}).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
+window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, canSee, ray };
