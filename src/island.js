@@ -1,13 +1,17 @@
 /* Adalar: bölüm ayarları, arazi, bitkiler, kayalar, yapılar */
 import * as THREE from 'three';
-import { rand, clamp } from './utils.js';
+import { MAXTEX, rand, clamp } from './utils.js';
 import { G, R } from './state.js';
-import { scene, setMood, LOW } from './scene.js';
+import { scene, camera, look, setMood, shadowDirty, LOW } from './scene.js';
+import { seen, spheres, view } from './gorus.js';
+import { STAT } from './golge.js';
+import { prime } from './bvh.js';
 import { SEA_Y, setSea } from './sea.js';
 import { tex, part, models } from './assets.js';
 import { buildTubes, nearTube } from './tubes.js';
 import { setLit } from './effects.js';
 import { foliageKit } from './foliage.js';
+import { simple, faded } from './lod.js';
 
 /* az/el: güneşin yönü ve yüksekliği (derece) · skySun: gökyüzü fotoğrafında güneşin yatay yeri · haze: ufuk ve sis rengi (doğrusal)
    hemiC: gölgelere dolan gök ışığının rengi · lift/gain/sat/con/vig: renk düzeni · dust: havadaki toz ve dumanın aldığı ışık · cloud: bulut gölgesinin koyuluğu · rays: güneş huzmesi · veg: bitki örtüsü · sand/soil: zemin renkleri */
@@ -84,16 +88,36 @@ const HM = 120;
 function solid(geo, matrix, surf, crown = null) { const o = new THREE.Mesh(geo); o.matrixAutoUpdate = false; o.matrix.copy(matrix); o.matrixWorld.copy(matrix); o.userData.surf = surf; o.userData.crown = crown; G.solids.push(o); return o; }
 const bag = new Map(); // geometri -> örnek listesi
 const inst = (geo, mat, matrix, color, o = {}) => { const k = geo.uuid; if (!bag.has(k)) bag.set(k, { geo, mat, o, list: [] }); const l = bag.get(k).list; l.push({ m: matrix.clone(), c: color, crown: o.crown }); };
-const swayers = [];
-function flush() {
-  swayers.length = 0;
-  for (const { geo, mat, o, list } of bag.values()) {
-    const g = geo.clone(), im = new THREE.InstancedMesh(g, mat, list.length); im.castShadow = o.cast ?? true; im.receiveShadow = true;
-    list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (e.c) im.setColorAt(i, e.c); });
-    if (g.attributes.aSway) { const h = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1); g.setAttribute('aHit', h); if (o.crown) swayers.push({ h, crowns: list.map(e => e.crown) }); }
-    im.computeBoundingSphere(); G.world.add(im);
-  } bag.clear();
+const tiers = [];
+/** Aynı nesnenin adadaki bütün örnekleri. Yalnızca kadraja girenler çizilir. Ayrıntılı bitkiler yakında tam ağdır, uzaklaştıkça noktasal geçişle seyrelen kopyaya döner; birden değişmez */
+class Tier {
+  constructor(geo, mat, list, o) {
+    const T = geo.index.count / 3, n = list.length, many = !LOW && !o.crown && T * 3 > 2000, I = k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; geo.boundingSphere ?? geo.computeBoundingSphere(); this.list = list; this.crown = !!o.crown; const R = geo.boundingSphere.radius * 1.6; if (many) faded(mat);
+    for (const e of list) { const a = e.m = Float32Array.from(e.m.elements); e.k = Math.hypot(a[0], a[1], a[2]); e.c ??= new THREE.Color(1, 1, 1); } this.B = spheres([geo], list.map(e => e.m));
+    const D = MAXTEX < 4096 ? .7 : 1; this.sw = many ? [Math.max(T > 5000 ? 8 : 5.5, R * 3) * D, Math.max(T > 5000 ? 18 : 13, R * 7.5) * D] : []; this.at = new Uint16Array(n);
+    this.V = (many ? T > 5000 ? [1, .22, .05] : [1, .32, .07] : [1]).map(f => {
+      const s = f < 1 ? simple(geo, f) : geo, g = new THREE.BufferGeometry(); g.index = s.index; for (const k in s.attributes) g.attributes[k] = s.attributes[k]; if (many) g.setAttribute('aF', I(1)); if (g.attributes.aSway) g.setAttribute('aHit', I(1));
+      const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = I(16); m.instanceColor = I(3); m.receiveShadow = true; m.frustumCulled = false; G.world.add(m); return m;
+    });
+    if (o.cast ?? true) this.S = this.V.map(v => { const g = new THREE.BufferGeometry(); g.index = v.geometry.index; for (const k of ['position', 'normal', 'uv']) if (v.geometry.attributes[k]) g.attributes[k] = v.geometry.attributes[k]; const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = I(16); m.castShadow = true; m.frustumCulled = false; m.layers.set(STAT); G.world.add(m); return m; });
+  }
+  /** @param V doldurulacak basamaklar, ok: küre sınaması */
+  put(V, ok, x, z, shade) {
+    for (const v of V) v.count = 0; const S = this.sw, B = this.B, L = this.list;
+    for (let q = 0; q < L.length; q++) {
+      const b = q * 4; if (!ok(B[b], B[b + 1], B[b + 2], B[b + 3])) continue; const e = L[q], a = e.m, d = Math.hypot(a[12] - x, a[14] - z);
+      let i = 0, w = 1; for (let j = 0; j < S.length; j++) { const r = S[j] * Math.max(.6, e.k); if (d < r) break; if (d < r * 1.2) { i = j; w = 1 - (d - r) / (r * .2); break; } i = j + 1; }
+      for (let t = 0; t < (w < 1 ? 2 : 1); t++) { const v = V[i + t], n = v.count++; v.instanceMatrix.array.set(a, n * 16); if (shade) continue; const C = v.instanceColor.array; C[n * 3] = e.c.r; C[n * 3 + 1] = e.c.g; C[n * 3 + 2] = e.c.b; if (S.length) v.geometry.attributes.aF.array[n] = w < 1 ? t ? -w : w : 0; if (this.crown) this.at[n] = q; }
+    }
+    for (const v of V) { v.visible = v.count > 0; if (!v.count) continue; sent(v.instanceMatrix, v.count); if (shade) continue; sent(v.instanceColor, v.count); if (S.length) sent(v.geometry.attributes.aF, v.count); } if (this.crown && !shade) this.shake();
+  }
+  /** vurulan palmiyenin titremesi */
+  shake() { const v = this.V[0], h = v.geometry.attributes.aHit; if (!h || !v.count) return; for (let i = 0; i < v.count; i++) h.array[i] = this.list[this.at[i]].crown.userData.hit; sent(h, v.count); }
 }
+const sent = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+export function updateTiers(cam, force) { if (tiers.length && look(cam, force)) for (const t of tiers) t.put(t.V, seen, view.x, view.z); }
+G.casters = inside => { for (const t of tiers) if (t.S) t.put(t.S, inside, camera.position.x, camera.position.z, true); };
+function flush() { tiers.length = 0; for (const { geo, mat, o, list } of bag.values()) { if (!geo.index) geo.setIndex([...Array(geo.attributes.position.count).keys()]); tiers.push(new Tier(geo, mat, list, o)); } bag.clear(); view.x = 1e9; shadowDirty(); }
 const D = new THREE.Object3D(), mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => { D.position.set(x, y, z); D.rotation.set(rx, ry, rz); typeof s == 'number' ? D.scale.setScalar(s) : D.scale.set(...s); D.updateMatrix(); return D.matrix; };
 const mul = (c, a, b = a) => { const k = rand(a, b); return new THREE.Color(c).multiplyScalar(k); };
 
@@ -182,7 +206,7 @@ function farIslands(i, L) {
 
 /* ---------- bölüm kurulumu ---------- */
 /** adayı sahneden ve bellekten atar */
-export function dropIsland() { if (G.world) { scene.remove(G.world); G.world.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); G.world = null; } G.fronds = []; swayers.length = 0; bag.clear(); }
+export function dropIsland() { if (G.world) { scene.remove(G.world); G.world.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); G.world = null; } G.fronds = []; tiers.length = 0; bag.clear(); }
 export function buildLevel(i) {
   const L = LEVELS[i]; seed = i + 1; vegAmt = L.veg;
   if (G.world) { scene.remove(G.world); G.world.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); }
@@ -198,10 +222,10 @@ export function buildLevel(i) {
   /* gölge seven bitkiler ağaç ve kaya diplerinde, kuru çalılar açıkta */
   const near = G.colliders.filter(c => c.tall || c.r > .9); for (let k = 0; k < L.herbs * few; k++) { const c = near[Math.random() * near.length | 0], t = rand(0, 6.28), d = c.r + rand(.35, 1.5), x = c.x + Math.cos(t) * d, z = c.z + Math.sin(t) * d; if (Math.hypot(x, z) < R - 2 && G.colliders.every(q => Math.hypot(q.x - x, q.z - z) > q.r + .15)) herb(x, z); }
   put(L.shrubs * few, shrub, 6, R + 1, .6);
-  litter(L); shadeAll(); farIslands(i, L); flush();
+  prime(G.solids); litter(L); shadeAll(); farIslands(i, L); flush(); G.world.updateMatrixWorld(true); G.world.matrixWorldAutoUpdate = false; // ada kıpırdamaz
 }
 /** mermi yiyen palmiyenin yaprakları titrer */
 export function updateFronds(dt) {
   let any = false; for (const c of G.fronds) { const u = c.userData; if (u.hit > .01) { u.hit *= Math.exp(-dt * 3.5); any = true; } else if (u.hit) { u.hit = 0; any = true; } }
-  if (any) for (const s of swayers) { s.crowns.forEach((c, i) => { s.h.array[i] = c.userData.hit; }); s.h.needsUpdate = true; }
+  if (any) for (const t of tiers) if (t.crown) t.shake();
 }

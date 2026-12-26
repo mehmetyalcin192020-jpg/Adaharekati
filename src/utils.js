@@ -15,3 +15,10 @@ export class Spring {
     return this.x;
   }
 }
+
+/* Görüntü kalitesi: varsayılan yüksek; menüden "Performans" seçilince hatırlanır (depolama kapalıysa window.name yeter) */
+const saved = () => { try { const v = localStorage.getItem('adaKalite'); if (v) return v; } catch (e) {} return /^kalite:/.test(window.name) ? window.name.slice(7) : 'yuksek'; };
+export const LOW = saved() == 'performans';
+export function toggleQuality() { const v = LOW ? 'yuksek' : 'performans'; window.name = 'kalite:' + v; try { localStorage.setItem('adaKalite', v); } catch (e) {} location.reload(); }
+/** dokuların en büyük kenarı: tablet belleği 4096'lık dokuları kaldırmaz */
+export const MAXTEX = LOW ? 1024 : isTouch ? 2048 : 4096;

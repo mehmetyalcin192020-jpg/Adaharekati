@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { models, clips, part } from './assets.js';
 import { clamp } from './utils.js';
+import { OFF } from './golge.js';
 
 /* Kemiklerin dinlenme dönüşü birim, dinlenme duruşu T: sol kol +x, sağ kol -x, bacaklar -y yönüne bakar. */
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, V = (x, y, z) => new V3(x, y, z);
@@ -36,6 +37,7 @@ function bleeding(mat, wound, lamp = NOLAMP) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,wet*.75);');
   }; mat.customProgramCacheKey = () => 'kanayan'; return mat;
 }
+const SHADE = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); // gölge çizimi kemikli ve kemiksiz ağ arasında gidip gelirken program aramasın
 const shellCache = {}; // tür -> yara yeri aramak için dinlenme duruşundaki köşeler
 /* tüfek uzayında bilekler (namlu -z, sağ +x): birinci şahıs elleriyle aynı tutuş */
 const GRIP = { R: { p: V(.03, -.06, .115), f: V(.05, -.24, -1), n: V(-1, 0, -.12), pole: V(-.75, -1, -.25) }, L: { p: V(-.062, -.082, -.215), f: V(.62, .03, -.78), n: V(.32, 1, .12), pole: V(.55, -1, .1) } };
@@ -56,7 +58,7 @@ export class Soldier {
     this.root.traverse(o => {
       if (o.isBone) this.b[o.name] = o; if (!o.isSkinnedMesh) return;
       if (!this.mats.has(o.material)) this.mats.set(o.material, bleeding(o.material.clone(), this.wounds, this.lamp));
-      o.material = this.mats.get(o.material); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.mesh[o.name] = o; // govde, varsa bas ve migfer
+      o.material = this.mats.get(o.material); o.castShadow = o.receiveShadow = true; o.customDepthMaterial = SHADE; o.frustumCulled = false; this.mesh[o.name] = o; // govde, varsa bas ve migfer
     });
     for (const n of NAMES) { this.D[n] = new Q4(); this.pos[n] = V(); this.rest[n] = this.b[n].position.clone(); }
     this.hip = this.rest.hips.clone(); this.len = { ua: this.rest.faL.length(), fa: this.rest.handL.length() };
@@ -211,6 +213,8 @@ export class Soldier {
     const st = new THREE.Mesh(...goreCap()); st.scale.setScalar(r * 1.05); st.position.copy(this.rest[bone]).addScaledVector(L.dir, -r * .35); st.quaternion.setFromUnitVectors(AY, L.dir); st.castShadow = true; this.b[PAR[bone]].add(st);
     b.scale.setScalar(1e-4); const w = this.wounds[this.wn]; w.set(L.j.x, L.j.y, L.j.z, r * 1.5); this.soak[this.wn] = r * 2.6; this.wn = (this.wn + 1) % WOUNDS; return { o, stump: st };
   }
+  /** kadraj dışındaki asker çizilmez; gölgesi görünen alana düşüyorsa yalnızca gölgesi çizilir */
+  offscreen(off, shade) { if (off != this.off) { this.off = off; for (const o of Object.values(this.mesh)) o.layers.set(off ? OFF : 0); } if (off && shade) for (const o of Object.values(this.mesh)) if (o.visible) o.skeleton.update(); }
   flash(v) { for (const m of this.mats.values()) m.emissive.setRGB(v, v * .55, v * .45); }
   dispose() { for (const m of this.mats.values()) m.dispose(); for (const o of Object.values(this.mesh)) o.skeleton.dispose(); }
 }

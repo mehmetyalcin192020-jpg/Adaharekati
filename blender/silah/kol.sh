@@ -1,0 +1,2 @@
+cd ${CALISMA:-.}; export OMP_NUM_THREADS=1
+for s in L R; do timeout 110 venv/bin/python tf/kol.py $s 2>&1 | grep -v "blend " | tail -8 & done; wait; venv/bin/python tf/iki.py; OMP_NUM_THREADS=3 timeout 60 venv/bin/python tf/bak.py shot/tf.jpg tf/iki.npz "[((-.135,-.36,.15),(-.03,.24,-.05),30),((-.42,.18,.02),(-.02,.22,-.06),40),((.30,-.35,-.02),(.02,-.05,-.08),36)]" >/dev/null 2>&1

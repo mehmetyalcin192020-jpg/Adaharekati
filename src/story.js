@@ -13,7 +13,8 @@ import { World } from './world.js';
 import { makeKit } from './kit.js';
 import { PLACES } from './places.js';
 import { audio } from './audio.js';
-import { ray } from './enemies.js';
+import { cast } from './bvh.js';
+import { warm, precompile } from './isinma.js';
 import { clearActors, msg, play, showMenu, cover, menuInfo } from './game.js';
 import { Squad, total } from './squad.js';
 
@@ -47,7 +48,7 @@ class Story {
   /** her karede: çevreyi doldur, ilerlemeyi ölç */
   update(dt) {
     const p = this.W.update(camera.position, camera.rotation.y); this.s = p.s; followSea(camera.position.x, camera.position.z);
-    if (fall) { fall.material.uniforms.t.value = G.time; fall.material.uniforms.h.value = renderer.domElement.height; const u = fall.material.uniforms.k, w = this.roof ? 0 : 1; if ((this.rt = (this.rt ?? 0) - dt) < 0) { this.rt = .25; ray.set(camera.position, UP); ray.far = 12; this.roof = ray.intersectObjects(G.floors, false).length > 0; } u.value += (w - u.value) * Math.min(1, dt * 3); }
+    if (fall) { fall.material.uniforms.t.value = G.time; fall.material.uniforms.h.value = renderer.domElement.height; const u = fall.material.uniforms.k, w = this.roof ? 0 : 1; if ((this.rt = (this.rt ?? 0) - dt) < 0) { this.rt = .25; this.roof = !!cast(G.floors, camera.position, UP, 12); } u.value += (w - u.value) * Math.min(1, dt * 3); }
   }
   /** oyun sırasında: bitişe varıldı mı */
   tick(dt) {
@@ -94,9 +95,9 @@ export function openPlaces() {
 export async function choose(i) {
   const L = PLACES[i], n = ++busy, go = $('go'); showMenu('yer', L.name.toLocaleUpperCase('tr'), L.desc, 'Yükleniyor… %0'); cover('yer' + i); go.disabled = true; go.style.setProperty('--p', 0);
   try {
-    await loadPack(['bn' + i, 'parca', ...L.models], [...new Set([...L.texs.flatMap(t => [`z_${t}_renk`, `z_${t}_normal`]), L.sky])], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); } }, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    await loadPack(['bn' + i, 'parca', ...L.models], [...new Set([...L.texs.flatMap(t => LOW ? [`z_${t}_renk`, `z_${t}_normal`] : [`z_${t}_renk`, `z_${t}_normal`, `z_${t}_orm`]), L.sky])], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); } }, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     if (n != busy) return; go.textContent = 'Mekân kuruluyor…'; go.style.setProperty('--p', .96); await new Promise(r => setTimeout(r, 40)); if (n != busy) return;
-    buildPlace(i); menuInfo(); renderer.compile(scene, camera); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla';
+    buildPlace(i); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla';
   } catch (e) { console.error('mekân yüklenemedi', e); if (n == busy && G.story) closeStory(); if (n == busy) go.textContent = 'Yüklenemedi: yeniden dene', go.disabled = false, G.state = 'yerHata'; }
 }
 $('yerler').onclick = e => { const b = e.target.closest('button'); if (b) { audio(); choose(+b.dataset.i); } };

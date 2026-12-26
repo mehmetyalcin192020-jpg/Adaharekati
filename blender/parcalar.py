@@ -17,7 +17,7 @@ class Parca(Bina):
         vs = [[s.bm.verts.new(p) for p in r] for r in P]; U = [0]; [U.append(U[-1] + (V(P[i + 1][0]) - V(P[i][0])).length) for i in range(len(P) - 1)]; m = len(P[0]); W = [0]; k = len(P) // 2; [W.append(W[-1] + (V(P[k][j + 1]) - V(P[k][j])).length) for j in range(m - 1)]
         for i in range(len(P) - 1):
             for j in range(m - 1): s.face(None, [(W[a] if not uv else a * uv, U[b]) for a, b in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))], mat, tint, smooth, [vs[i][j], vs[i][j + 1], vs[i + 1][j + 1], vs[i + 1][j]])
-    def torna(s, prof, mat, tint=(1, 1, 1), n=16, c=(0, 0, 0), rot=(0, 0, 0), boz=0, dalga=None, smooth=True):
+    def torna(s, prof, mat, tint=(1, 1, 1), n=28, c=(0, 0, 0), rot=(0, 0, 0), boz=0, dalga=None, smooth=True):
         """(yarıçap, yükseklik) kesitini döndürür"""
         m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); G = []
         for r, z in prof:
@@ -25,15 +25,16 @@ class Parca(Bina):
             for i in range(n + 1): a = i % n / n * 2 * PI; k = r * (1 + (dalga(a) if dalga else 0)); p = V((math.cos(a) * k, math.sin(a) * k, z)); p *= 1 + boz * noise.noise(p * 2.3 + V((s.r.random() * 0, 3, 1))); row.append(m @ p)
             G.append(row)
         s.ag(G, mat, tint, smooth=smooth)
-    def boru(s, P, r, mat, tint=(1, 1, 1), n=6):
+    def boru(s, P, r, mat, tint=(1, 1, 1), n=0):
         """yol boyunca ince boru"""
+        n = max(n or 6, 14 if r > .04 else 8 if r > .015 else 5 if r > .008 else 4)
         P = [V(p) for p in P]; G = []; up = V((.13, .21, 1)).normalized()
         for i, p in enumerate(P):
             d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); a = d.cross(up if abs(d.dot(up)) < .93 else V((1, .1, 0))).normalized(); b = d.cross(a); G.append([p + a * math.cos(k / n * 2 * PI) * r + b * math.sin(k / n * 2 * PI) * r for k in range(n + 1)])
         s.ag([list(reversed(g)) for g in G], mat, tint)
     def civata(s, c, r=.018, h=.012, mat='duz', tint=0x8a8a84, rot=(0, 0, 0)): s.cyl(c, r, h, mat, tint, rot, n=6)
     def halka(s, c, R, r, mat, tint, rot=(0, 0, 0), n=16, k=6):
-        m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); s.ag([[m @ V(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b))) for b in [j / k * 2 * PI for j in range(k + 1)]] for a in [-i / n * 2 * PI for i in range(n + 1)]], mat, tint)
+        n, k = (n * 2, k + 4) if r > .015 else (n, k); m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); s.ag([[m @ V(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b))) for b in [j / k * 2 * PI for j in range(k + 1)]] for a in [-i / n * 2 * PI for i in range(n + 1)]], mat, tint)
 
 L = []
 def parca(f): L.append(f); return f

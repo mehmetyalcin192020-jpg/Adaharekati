@@ -135,20 +135,21 @@ def yukle(src, only, ham, metre, ax, birles):
     return sorted(L, key=lambda o: o.name)
 
 def calis(satir):
-    src, name, tri, size, ax, metre, tur, *r = satir.split(); src = os.path.join(SRC, src); tri, size, metre = int(tri), int(size), float(metre); only = r[0].split(',') if r else None; ham = ax == '-'; kl = 'models/' if ham else 'story/'; gltf.OUT = os.path.join(OUTD, kl); os.makedirs(gltf.OUT, exist_ok=True)
+    src, name, tri, size, ax, metre, tur, *r = satir.split(); src = os.path.join(SRC, src); tri, size, metre = int(tri), int(size) * 2, float(metre); tri = 9000 if name == 'olu_cam' else 10 ** 6 if src.startswith(os.path.join(SRC, 'mg2')) else min(tri * 4, 32000); only = r[0].split(',') if r else None; ham = ax == '-'; kl = 'models/' if ham else 'story/'; gltf.OUT = os.path.join(OUTD, kl); os.makedirs(gltf.OUT, exist_ok=True)
     L = yukle(src, only, ham, metre, ax, ham and metre == 1); I = kaynak_dokular(src); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.threads_mode = 'FIXED'; s.render.threads = 1; s.render.bake.use_clear = False; s.world = bpy.data.worlds.new('w')
     mats = []; [mats.append(m.name) for o in L for m in o.data.materials if m and m.name not in mats]; boy = max(max(o.dimensions) for o in L)
     # ---- maskeleri asıl modelde pişir ----
+    yari = size // 2  # maskeler yarı boyda pişer, büyütülür
     R = {}; asil = {o.name: list(o.data.materials) for o in L}
     for kod in (0, 1):
         imgs = {}
-        for q in mats: im = bpy.data.images.new(f'{q}|{kod}', size, size, float_buffer=True, is_data=True); im.generated_color = (1, 1, 1, 1) if not kod else (.5, .5, 1, 1); imgs[f'{q}|{kod}'] = im
+        for q in mats: im = bpy.data.images.new(f'{q}|{kod}', yari, yari, float_buffer=True, is_data=True); im.generated_color = (1, 1, 1, 1) if not kod else (.5, .5, 1, 1); imgs[f'{q}|{kod}'] = im
         mm = {q: maske_malzemesi(boy, kod, imgs, f'{q}|{kod}') for q in mats}; s.cycles.samples = 12 if not kod else 1
         for o in L:
             for x in bpy.data.objects: x.hide_render = ham and metre != 1 and x is not o
             for i, m in enumerate(asil[o.name]): o.data.materials[i] = mm[m.name]
             sec(o); bpy.ops.object.bake(type='EMIT', margin=8, use_clear=False)
-        for q in mats: R[q, kod] = np.array(imgs[f'{q}|{kod}'].pixels[:], np.float32).reshape(size, size, 4)[::-1, :, :3]
+        for q in mats: R[q, kod] = np.array(imgs[f'{q}|{kod}'].pixels[:], np.float32).reshape(yari, yari, 4)[::-1, :, :3].repeat(2, 0).repeat(2, 1); R[q, kod] = (R[q, kod] + np.roll(R[q, kod], 1, 0) + np.roll(R[q, kod], 1, 1) + np.roll(R[q, kod], 1, (0, 1))) / 4
     # ---- dokular ----
     g = G(); gm = {}; tek = len(mats) == 1
     for i, q in enumerate(mats):
@@ -156,8 +157,8 @@ def calis(satir):
         a = np.asarray(B.convert('RGBA').resize((size, size), Image.LANCZOS)).astype(np.float32) / 255; O = np.asarray(d['orm'].convert('RGB').resize((size, size), Image.LANCZOS)).astype(np.float32) / 255 if d['orm'] else None; blur = lambda x: x
         c, O = isle(a[..., :3], O, R[q, 0], R[q, 1], tur); im = Image.fromarray((c * 255).astype(np.uint8))
         if al: im.putalpha(Image.fromarray((a[..., 3] * 255).astype(np.uint8)))
-        im.save(gltf.OUT + f + '_renk.webp', quality=80, method=6, **({'exact': True} if al else {}))
-        gm[q] = g.mat(f, f + '_renk.webp', webp(d['normal'], f + '_normal', min(size, 1024), 80) if d['normal'] else None, webp(O * 255, f + '_orm', 512 if size > 256 else 256, 76) if O is not None else None, ao=ham, **({'alphaMode': 'MASK', 'alphaCutoff': .4, 'doubleSided': True} if al else {}))
+        im.save(gltf.OUT + f + '_renk.webp', quality=88, method=5, **({'exact': True} if al else {}))
+        gm[q] = g.mat(f, f + '_renk.webp', webp(d['normal'], f + '_normal', size, 88) if d['normal'] else None, webp(O * 255, f + '_orm', max(256, size // 2), 84) if O is not None else None, ao=ham, **({'alphaMode': 'MASK', 'alphaCutoff': .4, 'doubleSided': True} if al else {}))
     # ---- oyun modeli ----
     for o in L:
         for i, m in enumerate(asil[o.name]): o.data.materials[i] = m

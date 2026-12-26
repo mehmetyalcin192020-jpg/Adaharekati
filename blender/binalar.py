@@ -71,7 +71,7 @@ def ahir():
         b.box((x, 2.05, .05), (.12, .12, 1.35), 'tahta', 0x8a7464); b.hitbox(M.Translation((x, 3.1, .7)), (.1, 2.1, 1.3), 'wood'); b.block(x, 3.1, .07, 1.05, 1.3)
     r = random.Random(3)
     for x, y, k in ((-5.2, .2, 2), (5.3, .4, 3), (0, -.2, 2), (1.1, 3.4, 1)):
-        for i in range(k): b.box((x + r.uniform(-.08, .08), y, .05 + i * .52), (1.25, .7, .52), 'cuval', 0xd8b860, (0, 0, r.uniform(-.1, .1)), bev=.05, hit='wood', sh=.15)
+        for i in range(k): b.box((x + r.uniform(-.08, .08), y, .05 + i * .52), (1.25, .7, .52), 'saman', 0xd8b860, (0, 0, r.uniform(-.1, .1)), bev=.05, hit='wood', sh=.15)
         b.block(x, y, .63, .36, .05 + k * .52)
     b.fici(-5.8, -3, 0x6a5a48, 'tahta'); b.fici(-5.2, -3.3, 0x6a5a48, 'tahta'); b.kasa(5.6, -3, .8); b.box((-2.2, 3.2, .05), (1.8, .5, .45), 'tahta', 0x8a7a68, hit='wood', col=True); b.lamba(-3.6, -.4, 2.7); b.lamba(3.6, -.4, 2.7); [b.box((5 + i * .3, 4.1, .1), (.05, .05, 1.7), 'tahta', 0xa89478, (.1, 0, 0)) for i in range(3)]; return b
 

@@ -4,6 +4,12 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const VERT = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+/* Tek bir bozuk piksel (sonsuz ya da tanımsız) parlama bulanıklığıyla bütün ekrana yayılıp görüntüyü karartır.
+   Denetim bit düzeyinde: ekran kartı derleyicisi karşılaştırmayı atabilir, bunu atamaz */
+const SAFE = `
+vec3 safe(vec3 c){uvec3 b=floatBitsToUint(c)&0x7f800000u;return vec3(b.x==0x7f800000u?1.:clamp(c.x,0.,64.),b.y==0x7f800000u?1.:clamp(c.y,0.,64.),b.z==0x7f800000u?1.:clamp(c.z,0.,64.));}
+`;
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', '{ uvec3 bz = floatBitsToUint( outgoingLight ) & 0x7f800000u; if ( bz.x == 0x7f800000u || bz.y == 0x7f800000u || bz.z == 0x7f800000u ) outgoingLight = diffuseColor.rgb * .2; }\ngl_FragColor = vec4( clamp( outgoingLight, 0., 64. ), diffuseColor.a );');
 const quadMat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
 /* derinlikten görüş uzayı konumu; proj: (tan*en/boy, tan, yakın, uzak) */
 const DEPTH = `uniform sampler2D tDepth;uniform vec4 proj;varying vec2 u;
@@ -17,6 +23,7 @@ export function createPost(renderer, scene, camera, low) {
   if (!low) { hdr.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); hdr.depthTexture.minFilter = hdr.depthTexture.magFilter = THREE.NearestFilter; }
   const mixed = low ? null : new THREE.WebGLRenderTarget(4, 4, half), aoA = new THREE.WebGLRenderTarget(4, 4, byte), aoB = new THREE.WebGLRenderTarget(4, 4, byte), ray = new THREE.WebGLRenderTarget(4, 4, byte);
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .3, .45, 1.7), proj = { value: new THREE.Vector4() }, tDepth = { value: hdr.depthTexture ?? null };
+  { const m = bloom.materialHighPassFilter; m.fragmentShader = SAFE + m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = vec4( safe( texture2D( tDiffuse, vUv ).rgb ), 1. );'); m.needsUpdate = true; }
   const quad = new FullScreenQuad(), S = { ao: !low, rays: !low, bloom: true };
 
   const aoMat = quadMat({ tDepth, proj, px: { value: new THREE.Vector2() } }, `${DEPTH}uniform vec2 px;
@@ -41,13 +48,13 @@ export function createPost(renderer, scene, camera, low) {
   void main(){vec2 d=sun.xy-u;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.,l=length(d*vec2(asp,1.));d*=min(1.,.75/max(l,1e-3))/24.;vec2 q=u+d*n;float w=0.,k=1.;
    for(int i=0;i<24;i++){s+=k*step(.99999,texture2D(tDepth,clamp(q,0.,1.)).x);w+=k;k*=.965;q+=d;}
    gl_FragColor=vec4(s/w*exp(-l*2.1)*sun.z);}`);
-  const mixMat = quadMat({ tDiffuse: { value: hdr.texture }, tAO: { value: aoA.texture }, tRay: { value: ray.texture }, rayC: { value: new THREE.Color() }, aoK: { value: 1 } }, `uniform sampler2D tDiffuse,tAO,tRay;uniform vec3 rayC;uniform float aoK;varying vec2 u;
-  void main(){vec3 c=texture2D(tDiffuse,u).rgb;float a=texture2D(tAO,u).r,l=dot(c,vec3(.2126,.7152,.0722));
+  const mixMat = quadMat({ tDiffuse: { value: hdr.texture }, tAO: { value: aoA.texture }, tRay: { value: ray.texture }, rayC: { value: new THREE.Color() }, aoK: { value: 1 } }, `${SAFE}uniform sampler2D tDiffuse,tAO,tRay;uniform vec3 rayC;uniform float aoK;varying vec2 u;
+  void main(){vec3 c=safe(texture2D(tDiffuse,u).rgb);float a=texture2D(tAO,u).r,l=dot(c,vec3(.2126,.7152,.0722));
    a=mix(1.,a,aoK*(1.-.55*smoothstep(.35,1.6,l))); // doğrudan güneş alan yer daha az koyulur
    vec3 al=clamp(c*.8,0.,.8),m=max(vec3(a),((a*(2.0404*al-.3324)+(-4.7951*al+.6417))*a+(2.7552*al+.6903))*a); // sekme rengi
    gl_FragColor=vec4(c*m+rayC*texture2D(tRay,u).r,1.);}`);
   const grade = quadMat({ tDiffuse: { value: null }, exposure: { value: 1 }, look: { value: 1.2 }, lift: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3(1, 1, 1) }, sat: { value: 1.1 }, con: { value: 1.05 }, vig: { value: .32 }, hurt: { value: 0 }, hit: { value: 0 }, time: { value: 0 }, asp: { value: 1 }, px: { value: new THREE.Vector2() }, sharp: { value: low ? .18 : .3 } },
-    `uniform sampler2D tDiffuse;uniform float exposure,look,sat,con,vig,hurt,hit,time,asp,sharp;uniform vec2 px;uniform vec3 lift,gain;varying vec2 u;
+    `${SAFE}uniform sampler2D tDiffuse;uniform float exposure,look,sat,con,vig,hurt,hit,time,asp,sharp;uniform vec2 px;uniform vec3 lift,gain;varying vec2 u;
   /* AgX: Blender'ın görüntü dönüşümü; parlak renkler yanmak yerine film gibi solar (three.js uyarlaması) */
   vec3 agx(vec3 c){c=mat3(.6274,.0691,.0164,.3293,.9195,.0880,.0433,.0113,.8956)*c*exposure;
    c=mat3(.856627153315983,.137318972929847,.11189821299995,.0951212405381588,.761241990602591,.0767994186031903,.0482516061458583,.101439036467562,.811302368396859)*c;
@@ -55,10 +62,10 @@ export function createPost(renderer, scene, camera, low) {
    c=pow(max(c,0.),vec3(look));float l=dot(c,vec3(.2126,.7152,.0722));c=l+1.22*(c-l);
    c=mat3(1.1271005818144368,-.1413297634984383,-.14132976349843826,-.11060664309660323,1.157823702216272,-.11060664309660294,-.016493938717834573,-.016493938717834257,1.2519364065950405)*c;
    c=pow(max(c,0.),vec3(2.2));return clamp(mat3(1.6605,-.1246,-.0182,-.5876,1.1329,-.1006,-.0728,-.0083,1.1187)*c,0.,1.);}
-  float L(vec2 q){float l=dot(max(texture2D(tDiffuse,q).rgb,0.),vec3(.2126,.7152,.0722));return l/(1.+l);}
+  float L(vec2 q){float l=dot(safe(texture2D(tDiffuse,q).rgb),vec3(.2126,.7152,.0722));return l/(1.+l);}
   void main(){vec2 q=(u-.5)*vec2(mix(1.,asp,.35),1.);float r=dot(q,q);
-   vec3 c;vec2 k=(u-.5)*r*(.005+hit*.03);c.r=texture2D(tDiffuse,u-k).r;c.g=texture2D(tDiffuse,u).g;c.b=texture2D(tDiffuse,u+k).b; // kenarlarda çok hafif renk kayması
-   c=max(c,0.);float l0=L(u),df=l0-(L(u+vec2(px.x,0.))+L(u-vec2(px.x,0.))+L(u+vec2(0.,px.y))+L(u-vec2(0.,px.y)))*.25;c*=1.+clamp(df/(l0+.05),-.45,.45)*sharp*2.; // keskinleştirme
+   vec3 c;vec2 k=(u-.5)*r*(.005+hit*.03);vec3 m=texture2D(tDiffuse,u).rgb;c.r=texture2D(tDiffuse,u-k).r;c.g=m.g;c.b=texture2D(tDiffuse,u+k).b; // kenarlarda çok hafif renk kayması
+   c=safe(c);float l0=dot(safe(m),vec3(.2126,.7152,.0722));l0/=1.+l0;float df=l0-(L(u+vec2(px.x,0.))+L(u-vec2(px.x,0.))+L(u+vec2(0.,px.y))+L(u-vec2(0.,px.y)))*.25;c*=1.+clamp(df/(l0+.05),-.45,.45)*sharp*2.; // keskinleştirme
    c=agx(c*gain);c+=lift*(1.-c)*(1.-c);
    float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat*(1.-hurt*.55));c=(c-.42)*con+.42;c=max(c,0.);
    c*=1.-vig*smoothstep(.12,.75,r*1.6);
@@ -66,7 +73,7 @@ export function createPost(renderer, scene, camera, low) {
    c+=(fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.016;
    gl_FragColor=vec4(c,1.);}`);
 
-  const run = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); quad.render(renderer); }, sv = new THREE.Vector3(), fwd = new THREE.Vector3();
+  const gl = renderer.getContext(), COL = [gl.COLOR_ATTACHMENT0], run = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); if (target) gl.invalidateFramebuffer(gl.FRAMEBUFFER, COL); /* tamamı yeniden çizilecek: eski içerik karo belleğine okunmasın */ quad.render(renderer); }, sv = new THREE.Vector3(), fwd = new THREE.Vector3();
   return {
     S, bloom, grade: grade.uniforms, rayC: mixMat.uniforms.rayC.value,
     resize(w, h, scale) {

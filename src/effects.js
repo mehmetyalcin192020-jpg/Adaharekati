@@ -50,18 +50,20 @@ export function particle(pos, o) {
   Object.assign(p, { x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, size: .1, grow: 0, a: 1, kind: 0, floor: false, stain: 0, rot: rand(0, 6), spin: rand(-1, 1) }, o, { r: C.r * (o.hdr ?? 1), gr: C.g * (o.hdr ?? 1), b: C.b * (o.hdr ?? 1) }); // hdr > 1: bloom'da parlar
   p.max = p.life = o.life ?? .5;
 }
+let busy = 0; // canlı parçacık yoksa ekran kartına veri gönderilmez
 function updateParticles(dt) {
+  let live = 0;
   for (let i = 0; i < N; i++) {
     const p = parts[i];
     if (p.life <= 0) { if (aInfo.array[i * 3]) aInfo.array[i * 3] = 0; continue; }
-    p.life -= dt; const k = Math.exp(-p.drag * dt);
+    live++; p.life -= dt; const k = Math.exp(-p.drag * dt);
     p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; p.rot += p.spin * dt;
     const gy = p.floor ? G.floorY(p.x, p.z) : 0; if (p.floor && p.y < gy + .02) { if (p.stain) { V.set(p.vx, 0, p.vz); drops.add(n0.set(p.x, gy, p.z), UP, p.stain * rand(.6, 1.4), V.lengthSq() > 1 ? V : null); p.life = 0; } p.y = gy + .02; p.vx = p.vy = p.vz = 0; }
     const f = Math.max(0, p.life / p.max);
     aPos.setXYZ(i, p.x, p.y, p.z); aCol.setXYZW(i, p.r, p.gr, p.b, p.a * Math.min(1, f * 1.6)); aInfo.setXYZ(i, p.life > 0 ? p.size : 0, p.kind, p.rot);
   }
-  aPos.needsUpdate = aCol.needsUpdate = aInfo.needsUpdate = true;
+  if (live || busy) aPos.needsUpdate = aCol.needsUpdate = aInfo.needsUpdate = true; busy = live;
 }
 /** Bir yönde saçılan parçacıklar */
 export function spray(pos, dir, n, spread, speed, o) {

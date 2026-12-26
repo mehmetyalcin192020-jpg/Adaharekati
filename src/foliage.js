@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tex, part } from './assets.js';
-import { clamp } from './utils.js';
+import { clamp, LOW } from './utils.js';
+import { simple } from './lod.js';
 import { sunDir, sunColor } from './scene.js';
 
 export const wind = { time: { value: 0 }, sunD: { value: sunDir }, sunC: { value: sunColor }, tr: { value: 1 } };
@@ -23,7 +24,7 @@ const MOVE = `#include <begin_vertex>
 export function leafy(mat, trans, w = 512, h = 512, up = 1, full = .28) {
   mat.alphaToCoverage = true; mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, wind); s.vertexShader = WIND + s.vertexShader.replace('#include <begin_vertex>', MOVE);
-    s.fragmentShader = 'uniform vec3 sunC;varying vec3 vSun;float aCov=1.;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=normalize(mix(normal,-normal,${up.toFixed(2)}));`).replace('#include <alphatest_fragment>', `
+    s.fragmentShader = 'uniform vec3 sunC;varying vec3 vSun;float aCov=1.;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', up > .75 ? THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '') : `#include <normal_fragment_begin>\n if(!gl_FrontFacing)normal=normalize(mix(normal,-normal,${up.toFixed(2)}));`).replace('#include <alphatest_fragment>', `
      #ifdef USE_MAP
      {vec2 q=vMapUv*vec2(${w}.,${h}.);vec2 dx=dFdx(q),dy=dFdy(q);float ml=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));
      float a=diffuseColor.a*(1.+ml*${full});diffuseColor.a=clamp((a-.5)/max(fwidth(a),1e-4)+.5,0.,1.);if(diffuseColor.a<.05)discard;aCov=diffuseColor.a;}
@@ -68,13 +69,16 @@ export function foliageKit() {
     for (let k = 0; k < P.count; k++) g.attributes.normal.setXYZ(k, 0, 1, 0);
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(Array.from({ length: P.count }, (_, k) => y(k) ** 2 * .5), 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: P.count * 3 }, (_, k) => .42 + .68 * Math.min(1, y(k / 3 | 0) * 1.6)), 3)); return g;
   };
-  const grassG = [[0, 1, 4], [1, 3, 5], [2, 5, 0], [3, 4, 2]].map((c, v) => mergeGeometries(c.map((n, i) => card(n, i * Math.PI / 3 + v * .4, 1.08 + .1 * i)))), grass = leafy(std({ map: tex.ot, alphaTest: .5, side: D, roughness: .8, vertexColors: true, envMapIntensity: .9 }), .13, 1024, 1024, 1, .13);
+  const cards = () => [[0, 1, 4], [1, 3, 5], [2, 5, 0], [3, 4, 2]].map((c, v) => mergeGeometries(c.map((n, i) => card(n, i * Math.PI / 3 + v * .4, 1.08 + .1 * i))));
+  /* yüksek kalitede her çimen yaprağı gerçek ağ (blender/cimen.py) */
+  const blades = () => [0, 1, 2, 3].map(i => { const g = part('cimen', 'ot' + i).geometry.clone(), P = g.attributes.position; g.setAttribute('aSway', new THREE.Float32BufferAttribute(Array.from({ length: P.count }, (_, k) => Math.max(0, P.getY(k) / .7) ** 2 * .45), 1)); return g; });
+  const grassG = LOW ? cards() : blades(), grass = LOW ? leafy(std({ map: tex.ot, alphaTest: .5, side: D, roughness: .8, vertexColors: true, envMapIntensity: .9 }), .13, 1024, 1024, 1, .13) : (() => { const m = part('cimen').material.clone(); m.vertexColors = true; m.alphaTest = .5; m.normalScale.set(.4, .4); m.envMapIntensity = .9; m.color.setScalar(1.45); return leafy(m, .16, m.map.image.width, m.map.image.height, 1, .3); })();
   const ferns = ['fern_02_b', 'fern_02_c', 'fern_02_a'].map(n => { const m = part('egrelti', n), g = m.geometry.clone(); g.computeBoundingBox(); const P = g.attributes.position; g.setAttribute('aSway', new THREE.Float32BufferAttribute(Array.from({ length: P.count }, (_, k) => Math.hypot(P.getX(k), P.getZ(k)) ** 2 * .8), 1)); return g; });
   const fm = part('egrelti').material.clone(); fm.alphaTest = .4; const fern = leafy(fm, .10, 1024, 1024);
   /* Blender'da sadeleştirilip gölgesi köşelerine pişirilmiş bitkiler: her tür için [gövde, yaprak] ya da [yaprak] parçaları */
   const plants = (model, names, trans, sway, up) => {
     const mats = new Map(); return names.map(n => { const l = []; for (let i = 0; ; i++) {
-      const m = part(model, `${n}_${i}`); if (!m) return l; const g = m.geometry.clone(), P = g.attributes.position, wood = m.material.name.endsWith('govde'); g.computeBoundingBox(); const H = g.boundingBox.max.y;
+      const m = part(model, `${n}_${i}`); if (!m) return l; const g = LOW && m.geometry.index.count > 9000 ? simple(m.geometry, m.material.name.endsWith('govde') ? .09 : .16).clone() : m.geometry.clone(), P = g.attributes.position, wood = m.material.name.endsWith('govde'); g.computeBoundingBox(); const H = g.boundingBox.max.y;
       g.setAttribute('aSway', new THREE.Float32BufferAttribute(Array.from({ length: P.count }, (_, k) => sway * (Math.max(0, P.getY(k)) / H) ** 2 * (wood ? .6 : 1)), 1));
       if (!mats.has(m.material)) { const c = m.material.clone(); c.vertexColors = true; mats.set(m.material, wood ? windy(c) : leafy(c, trans, m.material.map.image.width, m.material.map.image.height, up, .2)); } l.push({ g, m: mats.get(m.material), wood });
     } });

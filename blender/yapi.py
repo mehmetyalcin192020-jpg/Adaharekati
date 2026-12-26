@@ -2,7 +2,7 @@
 Eksenler Blender'ınki: x cephe boyunca, y derinlik (cephe -y yönünde), z yukarı. Ölçüler metre."""
 import bpy, bmesh, math, random, json, base64, os
 import numpy as np
-from mathutils import Vector as V, Matrix as M, Euler
+from mathutils import Vector as V, Matrix as M, Euler, noise
 from mathutils.bvhtree import BVHTree
 
 DIR = os.path.dirname(os.path.abspath(__file__)); TEXD = os.path.join(DIR, '../public/assets/story')
@@ -14,7 +14,7 @@ def mul(c, k): return tuple(v * k for v in c)
 
 class Bina:
     def __init__(s, name, W, D, seed=1):
-        s.name, s.W, s.D = name, W, D; s.r = random.Random(seed); s.bm = bmesh.new(); s.uv = s.bm.loops.layers.uv.new('UVMap'); s.tc = s.bm.loops.layers.float_color.new('ton')
+        s.name, s.W, s.D = name, W, D; s.r = random.Random(seed); s.r2 = random.Random(seed + 999); s.bm = bmesh.new(); s.uv = s.bm.loops.layers.uv.new('UVMap'); s.tc = s.bm.loops.layers.float_color.new('ton')
         s.mats = []; s.hit = {}; s.col = []; s.lamps = []; s.floor = .05; s.ic = False
     # ---- temel ----
     def mi(s, m):
@@ -37,8 +37,9 @@ class Bina:
         s.ic, eski = s.ic or s.icte(c), s.ic; g = grain if grain is not None else max(range(3), key=lambda i: size[i]); ou, ov = s.r.random() * 4, s.r.random() * 4
         def uv(p, ax):
             a = [i for i in range(3) if i != ax]; u, v = (a[1], a[0]) if g == a[0] else (a[0], a[1]); return (p[u] + ou, p[v] + ov)
+        if not bev and not sub and min(size) > .012 and mat != 'isik': bev = min(.014, min(size) * .16)
         if bev:
-            b = bmesh.new(); bmesh.ops.create_cube(b, size=1); bmesh.ops.scale(b, vec=size, verts=b.verts); bmesh.ops.bevel(b, geom=b.edges[:], offset=min(bev, min(size) * .3), segments=1, affect='EDGES', profile=.5); b.normal_update()
+            b = bmesh.new(); bmesh.ops.create_cube(b, size=1); bmesh.ops.scale(b, vec=size, verts=b.verts); bmesh.ops.bevel(b, geom=b.edges[:], offset=min(bev, min(size) * .3), segments=2 if bev > .02 else 1, affect='EDGES', profile=.5); b.normal_update()
             for f in b.faces:
                 n = f.normal; ax = max(range(3), key=lambda i: abs(n[i])); s.face([m @ v.co for v in f.verts], [uv(v.co, ax) for v in f.verts], mat, t)
             b.free()
@@ -56,14 +57,41 @@ class Bina:
         s.ic = eski
         if hit: s.hitbox(m, size, hit)
         if col: s.block(c[0], c[1], x / 2, y / 2, c[2] + z, rot[2])
+    def yumusak(s, c, size, mat, tint, rot=(0, 0, 0), us=(4, 3), dal=.012, bogum=0, n=(18, 12), k=1.0):
+        """dolu çuval ya da balya: köşeleri yumuşak, yüzeyi dalgalı kapalı biçim"""
+        if isinstance(tint, int): tint = rgb(tint)
+        m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4() @ M.Translation((0, 0, size[2] / 2)); o = V([s.r2.random() * 50 for _ in range(3)]); t = mul(tint, 1 + s.r2.uniform(-.12, .12)); g = lambda v, e: math.copysign(abs(v) ** e, v); a, b = n; G = []
+        for j in range(b + 1):
+            row = []; ph = -PI / 2 + PI * j / b
+            for i in range(a + 1):
+                th = -PI + 2 * PI * i / a; x, y, z = g(math.cos(ph), 2 / us[1]) * g(math.cos(th), 2 / us[0]), g(math.cos(ph), 2 / us[1]) * g(math.sin(th), 2 / us[0]), g(math.sin(ph), 2 / us[1]); p = V((x * size[0] / 2, y * size[1] / 2, z * size[2] / 2))
+                if bogum: e = max(0, abs(x) - .72) / .28; p.z *= 1 - .62 * e * e; p.y *= 1 + .06 * e
+                q = V((x, y, z)) * 1.9 + o; p += V((x, y, z)).normalized() * (noise.noise(q) * dal * 1.6 + noise.noise(q * 3.1) * dal * .8); row.append(p)
+            row[-1] = row[0]; G.append(row)
+        V2 = [[None] * a for _ in range(b + 1)]
+        for j in range(b + 1):
+            for i in range(a): V2[j][i] = V2[j][0] if i and j in (0, b) else s.bm.verts.new(m @ G[j][i])
+        for j in range(b):
+            for i in range(a):
+                q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; vs = []; uv = []
+                for u, v in q:
+                    w = V2[v][u % a]
+                    if w not in vs: vs.append(w); uv.append((u / a * (size[0] + size[1]) * 1.9 * k, v / b * (size[1] + size[2]) * 1.2 * k))
+                if len(vs) > 2: s.face(None, uv, mat, t, True, vs)
+    def percin(s, p, d, R=.012, tint=0x3a3834):
+        """p noktasında d yönüne bakan küçük perçin başı"""
+        q = V(d).to_track_quat('Z', 'Y').to_euler(); s.cyl(p, R, R * .5, 'duz', tint, tuple(q), n=8, r2=R * .6)
     def icte(s, c): return abs(c[0]) < s.W / 2 - .25 and abs(c[1]) < s.D / 2 - .25 and .02 < c[2] < 2.75 # bina içindeki parça: üstüne kar yağmaz
     def cyl(s, c, r, h, mat, tint=(1, 1, 1), rot=(0, 0, 0), n=10, r2=None, hit=None, col=False, cap=True):
         if isinstance(tint, int): tint = rgb(tint)
-        s.ic, eski = s.ic or s.icte(c), s.ic; t = mul(tint, 1 + s.r.uniform(-.06, .06)); r2 = r if r2 is None else r2; m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); A = [(math.cos(i / n * 2 * PI), math.sin(i / n * 2 * PI)) for i in range(n)]
-        lo = [s.bm.verts.new(m @ V((a * r, b * r, 0))) for a, b in A]; hi = [s.bm.verts.new(m @ V((a * r2, b * r2, h))) for a, b in A]; q = 2 * PI * r / n
-        for i in range(n): j = (i + 1) % n; s.face(None, [(i * q, 0), (i * q + q, 0), (i * q + q, h), (i * q, h)], mat, t, True, [lo[i], lo[j], hi[j], hi[i]])
+        s.ic, eski = s.ic or s.icte(c), s.ic; t = mul(tint, 1 + s.r.uniform(-.06, .06)); r2 = r if r2 is None else r2; n = n if r < .012 else max(10, n * 2) if r < .05 else max(24, n * 2); m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); A = [(math.cos(i / n * 2 * PI), math.sin(i / n * 2 * PI)) for i in range(n)]
+        q = 2 * PI * r / n; f = min(.008, h * .2, min(r, r2) * .25) if cap and min(r, r2) > .012 else 0
+        halka = lambda R, z: [s.bm.verts.new(m @ V((a * R, b * R, z))) for a, b in A]
+        for R0, z0, R1, z1 in ([(r - f, 0, r, f)] if f else []) + [(r, f, r2, h - f)] + ([(r2, h - f, r2 - f, h)] if f else []):
+            lo, hi = halka(R0, z0), halka(R1, z1)
+            for i in range(n): j = (i + 1) % n; s.face(None, [(i * q, z0), (i * q + q, z0), (i * q + q, z1), (i * q, z1)], mat, t, True, [lo[i], lo[j], hi[j], hi[i]])
         if cap:
-            for z, R, o in ((0, r, -1), (h, r2, 1)):
+            for z, R, o in ((0, r - f, -1), (h, r2 - f, 1)):
                 if R > .01: s.face([m @ V((a * R, b * R, z)) for a, b in A[::o]], [(a * R, b * R) for a, b in A[::o]], mat, t)
         s.ic = eski
         if hit: s.hitbox(m @ M.Translation((0, 0, h / 2)), (r * 1.75, r * 1.75, h), hit)
@@ -179,7 +207,13 @@ class Bina:
             v = t + .06 if acik == 'ic' else -.06
             for u in (-1, 1):
                 c = at(u * (w / 2 + w / 4 + .03), v, .07); s.box(c, (w / 2 - .02, .05, h - .12), km, kanat, (0, 0, rz + s.r.uniform(-.03, .03)), grain=2)
-                for zz in (.25, h - .55): s.box(c + V((0, 0, zz)) + R @ V((0, .035 if acik == 'ic' else -.035, 0)), (w / 2 - .1, .03, .12), km, mul(rgb(kanat), .85), r, grain=0)
+                yy = .035 if acik == 'ic' else -.035; rr, s.r = s.r, s.r2
+                for zz in (.25, h - .55):
+                    s.r = rr; s.box(c + V((0, 0, zz)) + R @ V((0, yy, 0)), (w / 2 - .1, .03, .12), km, mul(rgb(kanat), .85), r, grain=0); s.r = s.r2; s.box(c + V((0, 0, zz + .035)) + R @ V((-u * w * .06, yy * 1.5, 0)), (w * .3, .008, .05), 'duz', 0x34302c, r)
+                    for k in range(4): s.percin(c + V((0, 0, zz + .06)) + R @ V((-u * w * .06 + (k - 1.5) * w * .08, yy * 1.68, 0)), R @ V((0, yy, 0)), .011)
+                    s.cyl(c + V((0, 0, zz)) + R @ V((-u * w * .235, yy * 1.3, 0)), .016, .12, 'duz', 0x2c2a28)
+                for y3 in (-1, 1): s.box(c + V((0, 0, .98)) + R @ V((u * (w / 4 - .1), y3 * .032, 0)), (.05, .012, .2), 'duz', 0x4a4640, r); s.cyl(c + V((0, 0, 1.1)) + R @ V((u * (w / 4 - .1), y3 * .035, 0)), .01, .045, 'duz', 0x5a564e, tuple((M.Rotation(rz, 3, 'Z') @ V((0, y3, 0))).to_track_quat('Z', 'Y').to_euler())); s.box(c + V((0, 0, 1.09)) + R @ V((u * (w / 4 - .15), y3 * .078, 0)), (.13, .016, .022), 'duz', 0x5a564e, r)
+                s.r = rr
     # ---- eşya ----
     def lamba(s, x, y, z, k=8, r=11, c=0xffd9a0, ip=.7):
         s.cyl((x, y, z), .012, ip, 'duz', 0x202020, n=5); s.cyl((x, y, z - .02), .2, .14, 'duz', 0x3c5248, n=12, r2=.05); s.cyl((x, y, z - .09), .055, .09, 'isik', c, n=8); s.lamps.append([x, y, z - .15, c, r, k, .8])
@@ -207,7 +241,18 @@ class Bina:
                 w = s.r.uniform(.1, .3); hh = min(s.r.uniform(.12, .32), h / n - .1)
                 if ne == 'sise': w = .08; s.cyl(at(u, 0, z + .035), .036, hh * .8, 'duz', s.r.choice((0x3a5a38, 0x6a4020, 0x8a9a90, 0x7a2a20)), n=7, r2=.03); s.cyl(at(u, 0, z + .035 + hh * .8), .014, .07, 'duz', 0x2a3a28, n=5)
                 elif ne == 'comlek': w = .24; s.cyl(at(u, 0, z + .035), .07, hh * .5, 'duz', 0xa86038, n=9, r2=.11); s.cyl(at(u, 0, z + .035 + hh * .5), .11, hh * .35, 'duz', 0x9a5430, n=9, r2=.06)
-                else: s.box(at(u, s.r.uniform(-.04, .04), z + .035), (w, D * .65, hh), s.r.choice(('tahta', 'duz', 'duz')), s.r.choice((0x6a7a58, 0xb09468, 0x8a4a38, 0x5a6a78, 0xc0b8a0)), (0, 0, rz + s.r.uniform(-.1, .1)))
+                else:
+                    v, mt, ct, dz = s.r.uniform(-.04, .04), s.r.choice(('tahta', 'duz', 'duz')), s.r.choice((0x6a7a58, 0xb09468, 0x8a4a38, 0x5a6a78, 0xc0b8a0)), s.r.uniform(-.1, .1); q = s.r2.random(); rr, s.r = s.r, s.r2
+                    if q < .38: # konserveler
+                        for k in range(max(1, int(w / .095))):
+                            for j in range(2):
+                                if s.r.random() < .85:
+                                    for g in range(1 + (hh > .2 and s.r.random() < .5)): P = at(u - w / 2 + .05 + k * .095, (j - .5) * .11 - .03, z + .035 + g * .108); s.cyl(P, .041, .105, 'duz', 0xa8a49a, n=12); s.cyl(P + V((0, 0, .014)), .0425, .077, 'duz', ct, n=12, cap=False)
+                    elif q < .6: # cephane kutusu
+                        s.box(at(u, v, z + .035), (max(.14, w * .8), D * .6, hh * .8), 'duz', 0x4a5238, (0, 0, rz + dz)); s.box(at(u, v, z + .035 + hh * .8), (max(.15, w * .8 + .012), D * .62, .022), 'duz', 0x434a32, (0, 0, rz + dz)); s.box(at(u, v, z + .06 + hh * .8), (.09, .018, .018), 'duz', 0x2c3024, (0, 0, rz + dz)); s.box(at(u, v - D * .305, z + .05 + hh * .5), (.03, .014, .07), 'duz', 0x2c3024, (0, 0, rz + dz))
+                    else: # mukavva ya da tahta kutu
+                        s.box(at(u, v, z + .035), (w, D * .65, hh), 'tahta' if mt == 'tahta' else 'cuval', ct if mt == 'tahta' else 0xc8a478, (0, 0, rz + dz), bev=.004); s.box(at(u, v, z + .035 + hh), (.045, D * .652, .0125), 'duz', 0x9a8458, (0, 0, rz + dz))
+                    s.r = rr
                 u += w + .07
         s.hitbox(M.Translation(at(0, D * .3, .05 + h / 2)) @ M.Rotation(rz, 4, 'Z'), (L, D * .4, h), 'wood')
         if col: s.block(x, y, L / 2, D / 2, h, rz)
@@ -219,7 +264,7 @@ class Bina:
         for u in (-1, 1):
             for v in (-1, 1): s.box(at(u * 1, v * .42, .05), (.055, .055, H), 'duz', tint, r)
             s.box(at(u * 1, 0, H - .1), (.04, .84, .05), 'duz', tint, r); s.box(at(u * 1, 0, .7), (.04, .84, .04), 'duz', tint, r)
-        for i in range(kat): z = .42 + i * .95; s.box(at(0, 0, z), (1.98, .86, .06), 'duz', tint, r); s.box(at(0, 0, z + .06), (1.92, .8, .13), 'cuval', 0xc8c0a8, r, bev=.04); s.box(at(.2, 0, z + .16), (1.45, .84, .06), 'cuval', bat, r, bev=.025); s.box(at(-.76, 0, z + .19), (.34, .6, .1), 'cuval', 0xd8d2c0, r, bev=.04); s.hitbox(M.Translation(at(0, 0, z + .08)) @ M.Rotation(rz, 4, 'Z'), (2, .86, .22), 'sand')
+        for i in range(kat): z = .42 + i * .95; s.box(at(0, 0, z), (1.98, .86, .06), 'duz', tint, r); s.yumusak(at(0, 0, z + .05), (1.94, .84, .15), 'cuval', 0xc8c0a8, r, us=(9, 5), dal=.008, n=(28, 12)); s.yumusak(at(.2, 0, z + .13), (1.47, .9, .1), 'cuval', bat, r, us=(8, 4), dal=.022, n=(32, 12)); s.yumusak(at(-.76, 0, z + .18), (.38, .62, .13), 'cuval', 0xd8d2c0, r, us=(4, 2.4), dal=.012); s.hitbox(M.Translation(at(0, 0, z + .08)) @ M.Rotation(rz, 4, 'Z'), (2, .86, .22), 'sand')
         s.block(x, y, 1.02, .45, H if kat > 1 else .7, rz)
     def soba(s, x, y, ust, tint=0x2c2a28): s.cyl((x, y, .16), .27, .72, 'duz', tint, n=12, hit='metal', col=True); s.cyl((x, y, .88), .3, .05, 'duz', tint, n=12); s.box((x, y - .27, .3), (.24, .04, .2), 'isik', 0xff7a30); [s.box((x + a, y + b, .05), (.05, .05, .12), 'duz', tint) for a in (-.16, .16) for b in (-.16, .16)]; s.cyl((x, y, .93), .075, ust - .93, 'duz', 0x3a3633, n=8); s.lamps.append([x, y - .6, .5, 0xff8a40, 5, 5, .3])
     def tezgah(s, x, y, L, D=.6, h=1.02, rz=0, mat='tahta', tint=0x8a6c50, ust=0xb09070):
@@ -227,7 +272,18 @@ class Bina:
         for i in range(k + 1): q = R @ V(((i / k - .5) * (L - .08), -D / 2 + .04, 0)); s.box((x + q.x, y + q.y, .05), (.08, .04, h - .12), 'tahta', mul(rgb(tint), 1.1), r)
         s.block(x, y, L / 2, D / 2, h, rz)
     def kasa(s, x, y, a=.8, z=.05, rz=0, tint=0xb09a78, col=True):
-        r = (0, 0, rz); R = M.Rotation(rz, 4, 'Z'); s.box((x, y, z + .02), (a * .94, a * .94, a * .94), 'tahta', tint, r, grain=0, hit='wood')
+        r = (0, 0, rz); R = M.Rotation(rz, 4, 'Z'); s.r.uniform(-.08, .08), s.r.random(), s.r.random(); s.hitbox(M.Translation((x, y, z + .02 + a * .47)) @ M.Rotation(rz, 4, 'Z'), (a * .94,) * 3, 'wood'); w = a * .94 / 5; rr = s.r; s.r = s.r2; koyu = mul(rgb(tint), .16)
+        s.box((x, y, z + .04), (a * .86, a * .86, a * .86), 'tahta', koyu, r)
+        for i in range(5):
+            h = (i - 2) * w
+            for sg in (-1, 1):
+                q = R @ V((0, sg * (a * .47 - .012), 0)); s.box((x + q.x, y + q.y, z + .02 + (i + .04) * w), (a * .93, .022, w * .92), 'tahta', tint, (0, 0, rz + s.r.uniform(-.006, .006)), grain=0, sh=.2); q = R @ V((sg * (a * .47 - .012), 0, 0)); s.box((x + q.x, y + q.y, z + .02 + (i + .04) * w), (.022, a * .93, w * .92), 'tahta', tint, r, grain=1, sh=.2)
+            q = R @ V((0, h, 0)); s.box((x + q.x, y + q.y, z + a * .94), (a * .97, w * .93, .024), 'tahta', tint, (0, 0, rz + s.r.uniform(-.008, .008)), grain=0, sh=.2)
+            for sg in (-1, 1): q = R @ V((sg * (a / 2 - .05), h, 0)); s.percin((x + q.x, y + q.y, z + a * .94 + .024), (0, 0, 1), .007)
+        for u in (-1, 1):
+            for v in (-1, 1):
+                for k in (.12, .5, .88): q = R @ V((u * (a / 2 - .04), v * (a / 2 + .003), 0)); s.percin((x + q.x, y + q.y, z + a * k), R @ V((0, v, 0)), .008); q = R @ V((u * (a / 2 + .003), v * (a / 2 - .04), 0)); s.percin((x + q.x, y + q.y, z + a * k), R @ V((u, 0, 0)), .008)
+        s.r = rr
         for u in (-1, 1):
             for v in (-1, 1): q = R @ V((u * (a / 2 - .04), v * (a / 2 - .04), 0)); s.box((x + q.x, y + q.y, z), (.085, .085, a), 'tahta', mul(rgb(tint), .82), r)
         for v in (-1, 1):
@@ -238,7 +294,7 @@ class Bina:
     def cuvallar(s, x, y, n=4, kat=2, rz=0, tint=0xa89878, L=.62):
         R = M.Rotation(rz, 4, 'Z')
         for k in range(kat):
-            for i in range(n - k % 2): q = R @ V(((i - (n - 1 - k % 2) / 2) * L, s.r.uniform(-.03, .03), 0)); s.box((x + q.x, y + q.y, .05 + k * .2), (L * .98, .42, .23), 'cuval', tint, (s.r.uniform(-.04, .04), s.r.uniform(-.04, .04), rz + s.r.uniform(-.06, .06)), bev=.075, sh=.14)
+            for i in range(n - k % 2): q = R @ V(((i - (n - 1 - k % 2) / 2) * L, s.r.uniform(-.03, .03), 0)); s.yumusak((x + q.x, y + q.y, .045 + k * .2), (L * 1.06, .46, .245), 'cuval', tint, (s.r.uniform(-.04, .04), s.r.uniform(-.04, .04), rz + s.r.uniform(-.06, .06)), bogum=1)
         h = kat * .2 + .03; s.hitbox(M.Translation((x, y, .05 + h / 2)) @ M.Rotation(rz, 4, 'Z'), (n * L, .4, h), 'sand'); s.block(x, y, n * L / 2, .21, h + .05, rz)
     def panel(s, x, y, L=1.6, h=1.9, rz=0, tint=0x707c78, D=.45, masa=False):
         """düğmeli, ışıklı kumanda dolabı"""
@@ -307,7 +363,7 @@ def malzeme(n):
     else: nt.links.new(c.outputs[0], b.inputs['Base Color'])
     return m
 
-def yaz(path, bs):
+def yaz(path, bs, veri=None, isik=None):
     """binaları tek gltf.json'a yazar; her bina bir düğüm, ölçü, engel ve lambalar düğümün ek bilgisinde"""
     buf = bytearray(); V_, A, me, no, mt = [], [], [], [], []
     def acc(a, comp, typ, target, norm=False, mm=False):
@@ -320,13 +376,14 @@ def yaz(path, bs):
         for i, m in enumerate(mt):
             if m['name'] == n: return i
         mt.append(dict(name=n)); return len(mt) - 1
-    for b in bs:
+    for bi, b in enumerate(bs):
         pr = []
-        for m, u, ix in b.veri():
-            n = np.zeros((len(u), 4), np.int8); n[:, :3] = u[:, 5:8]; c = np.full((len(u), 4), 255, np.uint8); c[:, :3] = u[:, 8:11]; pr.append(dict(attributes=dict(POSITION=acc(u[:, :3].astype(np.float32), 5126, 'VEC3', 34962, mm=True), TEXCOORD_0=acc(u[:, 3:5].astype(np.float32), 5126, 'VEC2', 34962), NORMAL=acc(n[:, :4], 5120, 'VEC3', 34962, True), COLOR_0=acc(c, 5121, 'VEC4', 34962, True)), indices=acc(ix.astype(np.uint32 if len(u) > 65535 else np.uint16), 5125 if len(u) > 65535 else 5123, 'SCALAR', 34963), material=mat(m)))
+        for m, u, ix in (veri[bi]() if veri else b.veri()):
+            n = np.zeros((len(u), 4), np.int8); n[:, :3] = u[:, 5:8]; c = np.full((len(u), 4), 255, np.uint8); c[:, :3] = u[:, 8:11]; pr.append(dict(attributes=dict(POSITION=acc(u[:, :3].astype(np.float32), 5126, 'VEC3', 34962, mm=True), TEXCOORD_0=acc(u[:, 3:5].astype(np.float32), 5126, 'VEC2', 34962), NORMAL=acc(n[:, :4], 5120, 'VEC3', 34962, True), COLOR_0=acc(c, 5121, 'VEC4', 34962, True), **(dict(TEXCOORD_1=acc(u[:, 11:13].astype(np.uint16), 5123, 'VEC2', 34962, True), _ISIK=acc(u[:, 13:17].astype(np.uint8), 5121, 'VEC4', 34962, True)) if veri else {})), indices=acc(ix.astype(np.uint32 if len(u) > 65535 else np.uint16), 5125 if len(u) > 65535 else 5123, 'SCALAR', 34963), material=mat(m)))
         for sf, (P, I) in b.hit.items(): p = np.array(P, np.float32).reshape(-1, 3); p = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1).astype(np.float32); pr.append(dict(attributes=dict(POSITION=acc(p.copy(), 5126, 'VEC3', 34962, mm=True)), indices=acc(np.array(I, np.uint16), 5123, 'SCALAR', 34963), material=mat('hit_' + sf)))
         me.append(dict(name=b.name, primitives=pr)); r2 = lambda l: [round(v, 3) if isinstance(v, float) else v for v in l]
         no.append(dict(name=b.name, mesh=len(me) - 1, extras=dict(w=b.W, d=b.D, col=[r2([x, -y, hx, hy, t, rz]) for x, y, hx, hy, t, rz in b.col], lamps=[r2([x, z, -y, c, r, k, g]) for x, y, z, c, r, k, g in b.lamps])))
         print(b.name, 'köşe', sum(A[p['attributes']['POSITION']]['count'] for p in pr), 'üçgen', sum(A[p['indices']]['count'] for p in pr) // 3, 'parça', len(pr), 'engel', len(b.col))
     j = dict(asset=dict(version='2.0', generator='Ada Harekati binalar.py, Blender ' + bpy.app.version_string), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=list(range(len(no))))], nodes=no, meshes=me, materials=mt, accessors=A, bufferViews=V_, buffers=[dict(byteLength=len(buf), uri='data:application/octet-stream;base64,' + base64.b64encode(bytes(buf)).decode())])
+    if isik: j['isik'] = isik
     json.dump(j, open(path, 'w'), separators=(',', ':')); print(os.path.basename(path), os.path.getsize(path) // 1024, 'KB')

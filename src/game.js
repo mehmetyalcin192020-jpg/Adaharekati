@@ -1,7 +1,7 @@
 /* Oyun akışı: bölümler, dalgalar, ateş etme, hasar ve menü */
 import { suppress, warm } from './tactics.js';
 import * as THREE from 'three';
-import { $, rand, isTouch } from './utils.js';
+import { $, rand, isTouch, LOW, toggleQuality } from './utils.js';
 import { EASE, G, NADES, P } from './state.js';
 import { scene, camera, renderer } from './scene.js';
 import { part as modelPart } from './assets.js';
@@ -11,6 +11,8 @@ import { RC, spread, fireRecoil, resetRecoil } from './recoil.js';
 import { audio, sfx } from './audio.js';
 import { impact, blood, groundBlood, splat, armorSpark, resetEffects } from './effects.js';
 import { ray, reactHit, die } from './enemies.js';
+import { cast } from './bvh.js';
+import { warm as prime } from './isinma.js';
 import { hitMarker, damageFrom, scorePop } from './hud.js';
 import { explode, refillTubes } from './tubes.js';
 import { closeStory, restartPlace, storyGo } from './story.js';
@@ -21,7 +23,7 @@ export function startLevel(i){
  G.level=i;G.wave=0;cover(Math.min(i+1,2));closeStory();clearActors();buildLevel(i);warm();
  Object.assign(P,{hp:100,ammo:30,reload:0,yaw:0,pitch:0,y:1.7,vy:0,air:false,ground:0,jet:0,jetUsed:false,taps:0,tapAt:-9,nades:NADES.start,toss:0,duck:0,low:false});camera.position.set(0,1.7,0);
  G.colliders=G.colliders.filter(c=>Math.hypot(c.x,c.z)>c.r+1);
- G.queue=[];G.slow=G.stop=0;G.breakT=3;msg(`BÖLÜM ${i+1}: ${LEVELS[i].name}`,3);
+ G.queue=[];G.slow=G.stop=0;G.breakT=3;prime();msg(`BÖLÜM ${i+1}: ${LEVELS[i].name}`,3);
 }
 export function startWave(){
  G.wave++;const n=G.level*3+G.wave;G.diff=1+n*.09;
@@ -68,7 +70,7 @@ export function shoot(){
  dir.set(Math.cos(a)*r,Math.sin(a)*r,-1).normalize().applyQuaternion(camera.quaternion);
  ray.set(camera.position,dir);ray.far=200;
  const live=G.enemies.filter(e=>!e.dead);live.forEach(e=>e.g.updateMatrixWorld(true));
- const h=ray.intersectObjects([...G.solids,...live.flatMap(e=>e.parts)],false)[0];
+ const wall=cast(G.solids,camera.position,dir,200);if(wall)ray.far=wall.distance;const h=ray.intersectObjects(live.flatMap(e=>e.parts),false)[0]??wall;
  if(h)end.copy(h.point);else end.copy(camera.position).addScaledVector(dir,100);
  sfx.shot(RC.heat,P.ammo);gunFired(end);fireRecoil();suppress(camera.position,dir,h?h.distance:100);
  if(h){const e=h.object.userData.enemy;
@@ -76,7 +78,7 @@ export function shoot(){
    e.hp-=34*(head?2.5:1);const metal=reactHit(e,h.point,dir,part,h.object.parent);G.stop=Math.max(G.stop,.022);
    if(metal||armor)armorSpark(h.point,dir);if(!metal||e.hp<=0){blood(h.point,dir,head);groundBlood(e.g.position.x,e.g.position.z,dir,(head?rand(1.5,2.1):rand(.9,1.4))*(armor?.75:1));}
    if(head)sfx.headshot(metal);else sfx.hit(h.point,armor);
-   if(!armor||e.hp<=0){dir2.copy(dir);dir2.x+=rand(-.12,.12);dir2.y-=rand(.02,.3);dir2.z+=rand(-.12,.12);ray.set(h.point,dir2.normalize());ray.far=4.5;const b=ray.intersectObjects(G.solids,false)[0];if(b&&b.object.userData.surf!='sand')splat(b.point,nrm.copy(b.face.normal).transformDirection(b.object.matrixWorld),dir2,head?rand(.7,1.1):rand(.35,.7));} // arkaya sıçrayan kan
+   if(!armor||e.hp<=0){dir2.copy(dir);dir2.x+=rand(-.12,.12);dir2.y-=rand(.02,.3);dir2.z+=rand(-.12,.12);const b=cast(G.solids,h.point,dir2.normalize(),4.5);if(b&&b.object.userData.surf!='sand')splat(b.point,nrm.copy(b.face.normal).transformDirection(b.object.matrixWorld),dir2,head?rand(.7,1.1):rand(.35,.7));} // arkaya sıçrayan kan
    if(e.hp<=0)kill(e,part,dir);buzz(e.hp<=0?22:8);hitMarker(e.hp<=0?'kill':head?'head':'body');}
   else{const u=h.object.userData;nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld);impact(h.point,nrm,u.surf);sfx.impact(h.point,u.surf);
    if(u.crown)u.crown.userData.hit=1;if(u.tube){hitMarker('body');explode(u.tube);}}
@@ -97,6 +99,7 @@ export function menuInfo(){
  if(!$('route').hidden&&s!='pause'&&s!='dead'||s=='hikaye')cover(Math.min(now,2));
 }
 const help=v=>{$('menu').classList.toggle('help',v);$('helpBtn').setAttribute('aria-expanded',v);$('helpBtn').textContent=v?'Kontrolleri kapat':'Kontroller';};
+$('kalite').textContent='Görüntü: '+(LOW?'Performans':'Yüksek kalite');$('kalite').title='Değiştirince sayfa yeniden açılır';$('kalite').onclick=toggleQuality;
 $('helpBtn').onclick=()=>help(!$('menu').classList.contains('help'));
 export function showMenu(s,title,text,btn){
  G.state=s;$('mTitle').textContent=title;$('mText').textContent=text;$('go').textContent=btn;$('menu').dataset.s=s;menuInfo();help(false);$('menu').style.display='';$('hud').style.display='none';$('menu').scrollTop=0;

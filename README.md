@@ -11,13 +11,17 @@
 | `src/gun.js`, `src/recoil.js` | Silah modeli, duruşlar, şarjör, geri tepme ve saçılma |
 | `src/enemies.js` | Düşman türleri, hareket, ateş, isabet tepkisi, ölüm |
 | `src/tactics.js` | Düşman taktiği: siper seçme, saklanma, seri atış, yer değiştirme, bombadan kaçma (ada ve hikâye ortak) |
-| `src/bvh.js` | Hızlı görüş ışını |
+| `src/bvh.js` | Hızlı ışın: görüş (`blocked`) ve ilk çarpma (`cast`); ağaçlar yüklemede kurulur (`prime`) |
+| `src/gorus.js` | Kadraj ve ufuk sınaması: ekranda görünmeyen örnekler çizilmez |
+| `src/golge.js` | Güneş gölgesi: durağan gölgeler saklanır, her karede yalnızca hareketliler eklenir |
+| `src/doku.js` | Dokuları ekran kartında ASTC / EAC biçimine sıkıştırır, ana bellekteki kopyayı siler |
+| `src/isinma.js`, `src/fps.js` | Yükleme sonunda gizli ısınma çizimi; menüden açılan FPS göstergesi |
 | `src/grenade.js` | El bombası: atış, sekme, fitil (`G` tuşu, dokunmatikte BOMBA) |
 | `src/tubes.js` | Patlayan gaz tüpleri: yerleşim, hasar, zincirleme |
 | `src/character.js` | İskeletli asker: hareket klipleri, silah tutuşu, yaralar, miğfer, fizikle düşüş |
 | `src/assets.js` | Model, doku ve hareketlerin yüklenmesi |
 | `src/effects.js`, `src/audio.js`, `src/hud.js` | Parçacık ve izler, sesler, göstergeler |
-| `src/scene.js` | Çizici, ışık, gökyüzü, bulut gölgesi, otomatik kalite |
+| `src/scene.js` | Çizici, ışık, gökyüzü, bulut gölgesi, Performans kipinde otomatik kalite |
 | `src/post.js` | Ortam gölgesi, güneş huzmesi, bloom, AgX renk eğrisi |
 | `src/island.js`, `src/foliage.js`, `src/sea.js` | Arazi ve nesneler, bitkiler ve rüzgâr, deniz |
 | `src/story.js` | Hikâye bölümü: mekân seçimi, yükleme, yağış, ilerleme, bitiş |
@@ -41,7 +45,7 @@ Menü: yapı `index.html`, görünüm `src/style.css`, içerik `src/game.js` (`s
 
 ## İçine girilen binalar
 
-Her mekânın iki bina türü var (toplam 20 model), hepsi Blender ile kuruldu: `blender/yapi.py` (duvar, kapı, pencere, çatı, eşya araçları) ve `blender/binalar.py` (binalar). Yeniden üretmek için `pip install bpy`, sonra `python blender/binalar.py [mekân no]`; çıktı `public/assets/story/bn<no>.gltf.json`. `--blend` seçeneği Blender dosyasını da yazar.
+Her mekânın iki bina türü var (toplam 20 model), hepsi Blender ile kuruldu: `blender/yapi.py` (duvar, kapı, pencere, çatı, eşya araçları) ve `blender/binalar.py` (binalar). Yeniden üretmek için `pip install bpy`, sonra `python blender/isik.py [mekân no]` (binaları kurar ve ışıklarını pişirir; bina başına birkaç dakika), ardından `python blender/sikistir.py`; çıktı `public/assets/story/bn<no>.gltf.json`. `--blend` seçeneği Blender dosyasını da yazar.
 
 Yerleşim, mekân dosyasındaki `bina: [['ad', s, yan, seçenek]]` listesidir. `World.room()` zemini düzler, kapı önünü boş tutar ve içini yürünür yapar; düşmanların yol ağı da binaları kapsar. Üst katlar yalnızca görünüştür.
 
@@ -53,7 +57,10 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `palmiye.py`: dört palmiye → `models/palmiye.gltf.json`.
 - `cam.py`: çam ve ladin → `story/cam1`, `story/cam2`.
 - `gelistir.py`: hazır CC0 modelleri yüksek ayrıntılı kaynağından yeniden çıkarır, gölge, kir ve aşınmayı dokuya işler. `KAYNAK` (indirilen kaynaklar) ve `CIKTI` ortam değişkenlerini ister.
-- `yuzeyler.py`: asker, tüfek, kol ve el bombası dokuları. `egrelti.py`: eğrelti. İkisi de `ASIL` (işlenmemiş dosyalar) ve `CIKTI` ister; oyundaki dosyalar zaten işlenmiştir, üstlerine yeniden çalıştırılmaz.
+- `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, eldivenli kollar, el bombası. `arac/`: tank ve kamyon. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
+- `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
+- `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
+- `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.
 
 ## Hikâye mekânları
 

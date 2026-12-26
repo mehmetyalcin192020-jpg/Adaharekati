@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { clamp, rand } from './utils.js';
 import { G, P } from './state.js';
 import { scene, camera, LOW } from './scene.js';
-import { spawn, canSee, ray } from './enemies.js';
+import { spawn, canSee } from './enemies.js';
+import { cast } from './bvh.js';
 import { brain } from './tactics.js';
 
 const D = .4, H = 80, M = H * 2 + 1; // ızgara adımı (m), yarı ve tam genişlik (hücre)
@@ -108,7 +109,7 @@ export class Squad {
     const p = e.g.position, W = this.W;
     const q = W.path.project(p.x, p.z, e.at.s, e.at); if ((e.yT -= dt) < 0) {
       e.yT = .1; const h = W.h(q.s, q.l), y0 = h + W.deck(q.s, q.l); if (!e.floors || Math.abs(e.floors.s - q.s) > 2) { e.floors = this.near3(q.s); }
-      ray.set(A.set(p.x, y0 + .6, p.z), DOWN); ray.far = Math.max(.65, y0 + .6 - h); const f = ray.intersectObjects(e.floors.l, false)[0]?.point.y ?? -99; e.fy = Math.max(h, f, y0 - .1); e.body.light(W, p, q.s);
+      const f = cast(e.floors.l, A.set(p.x, y0 + .6, p.z), DOWN, Math.max(.65, y0 + .6 - h))?.point.y ?? -99; e.fy = Math.max(h, f, y0 - .1); e.body.light(W, p, q.s);
     }
     p.y += clamp(e.fy - p.y, -7 * dt, 5 * dt);
   }

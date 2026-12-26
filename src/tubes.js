@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rand } from './utils.js';
 import { G, P } from './state.js';
-import { camera } from './scene.js';
+import { camera, casting, shadowDirty } from './scene.js';
 import { part } from './assets.js';
 import { RC } from './recoil.js';
 import { sfx } from './audio.js';
@@ -26,16 +26,16 @@ export function buildTubes(free, spots = 11) {
     G.colliders.push({ x: q[0], z: q[1], r: .3, spot: true }); // sonraki nesneler buraya konmasın
   }
   G.colliders = G.colliders.filter(c => !c.spot);
-  const m = part('tup'); im = new THREE.InstancedMesh(m.geometry.clone(), m.material, list.length); im.castShadow = im.receiveShadow = true; // clone: bölüm değişince geometri atılıyor
+  const m = part('tup'); im = new THREE.InstancedMesh(m.geometry.clone(), m.material, list.length); casting(im).receiveShadow = true; // clone: bölüm değişince geometri atılıyor
   list.forEach(revive); im.computeBoundingSphere(); G.world.add(im);
 }
 /** hikâye mekânının tüpleri: @param at [{x, y, z, s}] */
 export function placeTubes(at, W) {
   world = W; combo = comboT = 0; list = at.map((q, i) => ({ ...q, ry: rand(0, 6.283), live: false, fuse: 0, i })); im = null; if (!list.length) return;
-  const m = part('tup'); im = new THREE.InstancedMesh(m.geometry.clone(), m.material, list.length); im.castShadow = im.receiveShadow = true; list.forEach(revive); im.computeBoundingSphere(); im.frustumCulled = false; W.group.add(im); W.sol.sort((a, b) => a.s - b.s);
+  const m = part('tup'); im = new THREE.InstancedMesh(m.geometry.clone(), m.material, list.length); casting(im).receiveShadow = true; list.forEach(revive); im.computeBoundingSphere(); im.frustumCulled = false; W.group.add(im); W.sol.sort((a, b) => a.s - b.s);
 }
 function revive(t) {
-  O.position.set(t.x, t.y ?? 0, t.z); O.rotation.set(0, t.ry, 0); O.scale.setScalar(S); O.updateMatrix(); im.setMatrixAt(t.i, O.matrix); im.instanceMatrix.needsUpdate = true;
+  O.position.set(t.x, t.y ?? 0, t.z); O.rotation.set(0, t.ry, 0); O.scale.setScalar(S); O.updateMatrix(); im.setMatrixAt(t.i, O.matrix); im.instanceMatrix.needsUpdate = true; shadowDirty();
   const o = t.solid = new THREE.Mesh(hitG); o.matrixAutoUpdate = false; o.matrix.makeTranslation(t.x, t.y ?? 0, t.z); o.matrixWorld.copy(o.matrix); o.userData = { surf: 'metal', tube: t }; if (world) world.sol.push({ s: t.s, r: .6, o }); else G.solids.push(o);
   t.col = { x: t.x, z: t.z, r: .27, tall: .85, s: t.s }; if (!world) t.col.tall = undefined; (world ? world.col : G.colliders).push(t.col); t.live = true; t.fuse = 0;
 }
@@ -43,7 +43,7 @@ function revive(t) {
 export function refillTubes() { for (const t of list) if (!t.live && Math.hypot(t.x - camera.position.x, t.z - camera.position.z) > 12 && !G.enemies.some(e => Math.hypot(e.g.position.x - t.x, e.g.position.z - t.z) < 1.2)) revive(t); }
 
 export function explode(t) {
-  if (!t.live) return; t.live = false; im.setMatrixAt(t.i, HIDE); im.instanceMatrix.needsUpdate = true;
+  if (!t.live) return; t.live = false; im.setMatrixAt(t.i, HIDE); im.instanceMatrix.needsUpdate = true; shadowDirty();
   G.solids = G.solids.filter(o => o != t.solid); G.colliders = G.colliders.filter(c => c != t.col); if (world) { world.sol = world.sol.filter(e => e.o != t.solid); world.col = world.col.filter(c => c != t.col); }
   husk(t); blast(t.x, (t.y ?? 0) + .5, t.z);
 }

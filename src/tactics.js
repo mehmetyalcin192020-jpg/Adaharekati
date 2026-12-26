@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { clamp, rand } from './utils.js';
 import { G, P, R } from './state.js';
 import { camera } from './scene.js';
-import { canSee, ray } from './enemies.js';
+import { canSee } from './enemies.js';
+import { cast } from './bvh.js';
 
 /** lo-hi: oyuncuya korumak istediği uzaklık (m); burst: bir seride atış; gap: atış arası; hide: saklanma süresi; peeks: aynı siperden kaç kez çıkar; run: koşu çarpanı; flank: yandan sarkma isteği */
 export const ROLE = {
@@ -24,7 +25,7 @@ class Field {
     const D = this.D = .5, N = this.N = this.M = Math.ceil(R / D) * 2 + 1, H = this.H = N >> 1, free = this.free = new Uint8Array(N * N), top = this.top = new Uint8Array(N * N); this.cols = G.colliders; const hard = G.solids.filter(o => !o.userData.crown && o.userData.surf != 'sand');
     for (let a = 0; a < N; a++) for (let k = 0; k < N; k++) if (Math.hypot(a - H, k - H) * D < R - 1) free[a * N + k] = 1;
     for (const c of G.colliders) {
-      let h = c.tall ?? TALL.get(c); if (h == null) { h = 0; for (const [x, z] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { ray.set(A.set(c.x + x * c.r, 9, c.z + z * c.r), DOWN); ray.far = 9; const y = ray.intersectObjects(hard, false)[0]?.point.y ?? 0; h = Math.max(h, y); } TALL.set(c, h); }
+      let h = c.tall ?? TALL.get(c); if (h == null) { h = 0; for (const [x, z] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { const y = cast(hard, A.set(c.x + x * c.r, 9, c.z + z * c.r), DOWN, 9)?.point.y ?? 0; h = Math.max(h, y); } TALL.set(c, h); }
       const r = c.r + .55, n = Math.ceil(r / D), ca = Math.round(c.x / D) + H, ck = Math.round(c.z / D) + H;
       for (let a = Math.max(0, ca - n); a <= Math.min(N - 1, ca + n); a++) for (let k = Math.max(0, ck - n); k <= Math.min(N - 1, ck + n); k++) { const d = Math.hypot((a - H) * D - c.x, (k - H) * D - c.z); if (d < r) free[a * N + k] = 0; if (d < c.r + .1) top[a * N + k] = Math.max(top[a * N + k], Math.min(250, h * 50)); }
     }

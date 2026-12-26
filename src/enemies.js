@@ -20,7 +20,7 @@ const OUT = { x: 0, z: 0 }, Y = new THREE.Vector3(0, 1, 0), T1 = new THREE.Vecto
 
 /** @param at hikâyede doğma yeri {x, y, z, s, l}; adada kıyıdan rastgele gelir */
 export function spawn(type, diff, at) {
-  const t = TYPES[type], g = new THREE.Group(), body = new Soldier(type); g.add(body.root); // g: konum ve yön
+  const t = TYPES[type], g = new THREE.Group(), body = new Soldier(type); g.add(body.root); g.userData.body = body; // g: konum ve yön
   const s = type == 'heavy' ? 1.2 : type == 'boss' ? 1.6 : rand(.97, 1.04); g.scale.setScalar(s);
   let x = at?.x, z = at?.z, n = 0; if (!at) do { const a = rand(0, 6.283), d = rand(R - 16, R - 4); x = Math.cos(a) * d; z = Math.sin(a) * d; n++; }
   while (n < 40 && (Math.hypot(x - camera.position.x, z - camera.position.z) < 22 || G.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8)));
@@ -119,13 +119,13 @@ export const ray = new THREE.Raycaster();
 export const canSee = (from, to) => !blocked(G.solids, from, to);
 /** yönlü kutu engel: daireyi en yakın kenardan dışarı iter */
 function pushBox(c, pos, rad, maxPush) {
-  const dx = pos.x - c.x, dz = pos.z - c.z, x = dx * c.c - dz * c.n, z = dx * c.n + dz * c.c, qx = clamp(x, -c.hx, c.hx), qz = clamp(z, -c.hz, c.hz); let ox = x - qx, oz = z - qz, d = Math.hypot(ox, oz), p;
+  const dx = pos.x - c.x, dz = pos.z - c.z, x = dx * c.c - dz * c.n, z = dx * c.n + dz * c.c, qx = clamp(x, -c.hx, c.hx), qz = clamp(z, -c.hz, c.hz); let ox = x - qx, oz = z - qz, d = Math.sqrt(ox * ox + oz * oz), p;
   if (d >= rad) return; if (d > 1e-5) { p = Math.min(rad - d, maxPush) / d; ox *= p; oz *= p; } else { const ax = c.hx - Math.abs(x), az = c.hz - Math.abs(z); if (ax < az) { ox = Math.sign(x || 1) * Math.min(ax + rad, maxPush); oz = 0; } else { oz = Math.sign(z || 1) * Math.min(az + rad, maxPush); ox = 0; } }
   pos.x += ox * c.c + oz * c.n; pos.z += -ox * c.n + oz * c.c;
 }
 /** @param feet ayak yüksekliği: havadayken yalnızca ağaç gövdeleri engel; maxPush: bir karede en çok itiş; hint: hikâyede yolun yaklaşık metresi */
 export function collide(pos, rad, feet = 0, maxPush = 9, hint) {
-  for (const c of G.colliders) { if (feet > .3 && !(c.tall > feet)) continue; if (c.hx) { pushBox(c, pos, rad, maxPush); continue; } const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m && d > 0) { const n = Math.min(m, d + maxPush); pos.x = c.x + dx / d * n; pos.z = c.z + dz / d * n; } }
+  const l = G.colliders; for (let i = 0; i < l.length; i++) { const c = l[i], dx = pos.x - c.x, dz = pos.z - c.z, d2 = dx * dx + dz * dz; if (feet > .3 && !(c.tall > feet)) continue; if (c.hx) { const m = c.hx + c.hz + rad; if (d2 < m * m) pushBox(c, pos, rad, maxPush); continue; } const m = c.r + rad; if (d2 < m * m && d2 > 0) { const d = Math.sqrt(d2), n = Math.min(m, d + maxPush); pos.x = c.x + dx / d * n; pos.z = c.z + dz / d * n; } }
   if (G.story) { G.story.clamp(pos, rad, hint); return; }
   const d = Math.hypot(pos.x, pos.z); if (d > R) { pos.x *= R / d; pos.z *= R / d; }
 }
@@ -138,7 +138,7 @@ export function updateEnemy(e, dt) {
   const sees = e.sees; think(e, dt, dx, dz, d, sees, OUT); const mx = OUT.x, mz = OUT.z;
   const go = e.flinch <= 0 && (mx || mz), sp = go ? e.t.speed * (1 + (e.diff - 1) * .25) * (e.lame > 0 ? .45 : 1) * (e.stun > 0 ? e.kneel ? 0 : .3 : 1) : 0; e.vel.lerp(T1.set(mx * sp, 0, mz * sp), Math.min(1, dt * 12)); g.position.addScaledVector(T1.set(mx * sp, 0, mz * sp), dt);
   if (e.kv.lengthSq() > .01) { g.position.addScaledVector(e.kv, dt); e.kv.multiplyScalar(Math.exp(-dt * 9)); }
-  for (const o of G.enemies) if (o != e && !o.dead) { const x = g.position.x - o.g.position.x, z = g.position.z - o.g.position.z, q = Math.hypot(x, z), m = .5 * (e.s + o.s); if (q < m && q > .001) { const k = (m - q) * Math.min(1, dt * 6) / q; g.position.x += x * k; g.position.z += z * k; } } // iç içe girmesinler
+  for (const o of G.enemies) if (o != e && !o.dead) { const x = g.position.x - o.g.position.x, z = g.position.z - o.g.position.z, q = Math.sqrt(x * x + z * z), m = .5 * (e.s + o.s); if (q < m && q > .001) { const k = (m - q) * Math.min(1, dt * 6) / q; g.position.x += x * k; g.position.z += z * k; } } // iç içe girmesinler
   if (sq) { collide(g.position, .43, py - G.groundY(g.position.x, g.position.z), 9, e.at.s); sq.settle(e, dt); } else collide(g.position, .45 * e.s);
   if (e.hp < e.max * .7 && (e.drip -= dt * (.6 + e.vel.length())) < 0) { e.drip = rand(.5, 1.1); drip(g.position.x + rand(-.18, .18), g.position.z + rand(-.18, .18), rand(.1, .24)); } // yaralı, ardında kan izi bırakır
 

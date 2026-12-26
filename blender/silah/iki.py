@@ -1,0 +1,1 @@
+import numpy as np;A=[np.load(f'tf/{n}.npz') for n in('tufek','kolL','kolR')];o=np.cumsum([0]+[len(a['P']) for a in A]);np.savez('tf/iki.npz',P=np.concatenate([a['P'] for a in A]),F=np.concatenate([a['F']+k for a,k in zip(A,o)]),N=np.concatenate([a['N'] for a in A]))
