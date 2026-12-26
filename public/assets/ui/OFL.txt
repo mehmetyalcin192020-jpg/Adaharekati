@@ -1,5 +1,5 @@
 Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
-Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
+Copyright 2022 The Black-Ops Project Authors (https://github.com/googlefonts/googlefonts-project-template), font "Black Ops One".
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

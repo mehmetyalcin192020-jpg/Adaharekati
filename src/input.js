@@ -1,11 +1,11 @@
 import { $, clamp, isTouch } from './utils.js';
 import { G, P } from './state.js';
 import { renderer } from './scene.js';
-import { reload, pause, lock, setDesk } from './game.js';
+import { reload, pause, lock, setDesk, swapGun } from './game.js';
 import { throwNade } from './grenade.js';
 import { absorb } from './recoil.js';
 
-addEventListener('keydown',e=>{G.keys[e.code]=true;if(!G.desk&&!fingers.size)setDesk(true);if(G.state!='play')return;if(e.code=='KeyR')reload();if(e.code=='KeyC')P.aim=true;if(e.code=='KeyG'&&!e.repeat)throwNade();if(e.code=='KeyX'&&!e.repeat)P.low=!P.low;
+addEventListener('keydown',e=>{G.keys[e.code]=true;if(!G.desk&&!fingers.size)setDesk(true);if(G.state!='play')return;if(e.code=='KeyR')reload();if(e.code=='KeyC')P.aim=true;if(e.code=='KeyV'&&!e.repeat)swapGun();if(e.code=='KeyG'&&!e.repeat)throwNade();if(e.code=='KeyX'&&!e.repeat)P.low=!P.low;
  if(e.code=='Escape'||e.code=='KeyP')pause();if(e.code=='Space'){e.preventDefault();if(!e.repeat)P.taps++;}});
 addEventListener('keyup',e=>{G.keys[e.code]=false;if(e.code=='KeyC')P.aim=false;});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&G.desk)pause();});
@@ -58,7 +58,7 @@ const move=G.move;let moveId=null,moveStart=null;const lookIds=new Map();
 const T=$('touch');
 T.addEventListener('pointerdown',e=>{
  e.preventDefault();const id=e.target.id;
- if(id=='bPause'){pause();return;}if(id=='bAim'){P.aim=!P.aim;return;}if(id=='bReload'){reload();return;}if(id=='bNade'){throwNade();return;}if(id=='bDuck'){P.low=!P.low;return;}
+ if(id=='bPause'){pause();return;}if(id=='bAim'){P.aim=!P.aim;return;}if(id=='bReload'){reload();return;}if(id=='bGun'){swapGun();return;}if(id=='bNade'){throwNade();return;}if(id=='bDuck'){P.low=!P.low;return;}
  if(id=='bJump'){G.keys.Space=true;P.taps++;jumpId=e.pointerId;return;}
  try{T.setPointerCapture(e.pointerId);}catch(_){}
  if(id=='bFire'){P.fire=true;lookIds.set(e.pointerId,{x:e.clientX,y:e.clientY,fire:true});return;}

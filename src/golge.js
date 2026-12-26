@@ -38,15 +38,16 @@ export function createShadow(renderer, scene, camera, sun, half, step, off) {
       Z.copy(sunDir); X.set(Z.z, 0, -Z.x).normalize(); Y.crossVectors(Z, X); D.set(camera.position.x + fx, y, camera.position.z + fz);
       const a = D.dot(X), b = D.dot(Y); if (fresh || !Zs.equals(Z) || Math.abs(a - C.dot(X)) > step || Math.abs(b - C.dot(Y)) > step) {
         fresh = false; dirty = true; Zs.copy(Z); C.copy(D).addScaledVector(X, Math.round(a / st) * st - a).addScaledVector(Y, Math.round(b / st) * st - b); sun.target.position.copy(C); sun.position.copy(C).addScaledVector(Z, 80);
-        const cx = C.dot(X), cy = C.dot(Y); roots = stat; fill?.((x, y, z, r) => Math.abs(x * X.x + y * X.y + z * X.z - cx) < half + r && Math.abs(x * Y.x + y * Y.y + z * Y.z - cy) < half + r);
+        const cx = C.dot(X), cy = C.dot(Y); roots = [...stat]; for (const o of scene.children) if (o.userData.still) { roots.push(o); o.traverse(m => { m.layers.enable(STAT); m.skeleton?.update(); }); }
+        fill?.((x, y, z, r) => Math.abs(x * X.x + y * X.y + z * X.z - cx) < half + r && Math.abs(x * Y.x + y * Y.y + z * Y.z - cy) < half + r);
       }
     },
     /** hareketli gölge verenler ve kadraj dışında kalan askerler */
     movers() {
       const L = dyn.children; L.length = 0; let x0 = size, y0 = size, x1 = 0, y1 = 0; const cx = C.dot(X), cy = C.dot(Y), k = size / (half * 2);
       for (const o of scene.children) {
-        if (o.isLight || o.isPoints || o == camera || roots.includes(o) || !o.visible) continue; let r = caster(o); if (!r) continue; const h = o.userData.body; if (h) { W.setFromMatrixPosition(h.b.hips.matrixWorld); if (W.lengthSq() < 1e-9) W.copy(o.position); r = 1.75 * o.scale.y; } else W.copy(o.position);
-        const u = W.dot(X) - cx, v = W.dot(Y) - cy, inS = !off() && Math.abs(u) < half + r && Math.abs(v) < half + r; if (h) h.offscreen(!seen(W.x, W.y, W.z, r), inS);
+        if (o.isLight || o.isPoints || o == camera || !o.visible) continue; let r = caster(o); if (!r) continue; const h = o.userData.body; if (h) { W.setFromMatrixPosition(h.b.hips.matrixWorld); if (W.lengthSq() < 1e-9) W.copy(o.position); r = 1.75 * o.scale.y; } else W.copy(o.position); const rest = roots.includes(o);
+        const u = W.dot(X) - cx, v = W.dot(Y) - cy, inS = !rest && !off() && Math.abs(u) < half + r && Math.abs(v) < half + r; if (h) h.offscreen(!seen(W.x, W.y, W.z, r), inS);
         if (!inS) continue; L.push(o); x0 = min(x0, (u - r + half) * k); x1 = max(x1, (u + r + half) * k); y0 = min(y0, (v - r + half) * k); y1 = max(y1, (v + r + half) * k);
       }
       now[0] = max(0, floor(x0)); now[1] = max(0, floor(y0)); now[2] = min(size, ceil(x1)); now[3] = min(size, ceil(y1)); if (!L.length) now[0] = now[1] = now[2] = now[3] = 0;

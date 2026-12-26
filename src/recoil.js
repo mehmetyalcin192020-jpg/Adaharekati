@@ -11,11 +11,15 @@ export const RC = {
 };
 /** Ateşin o anki saçılması (radyan) */
 export function spread() {
-  const air = P.air ? .03 : 0;
+  const air = P.air ? .03 : 0; if (P.wp) return (P.aim ? .034 : .055) + (P.moving ? (P.sprint ? .02 : .008) : 0) + air * .5; // pompalı: saçma konisi
   return P.aim ? .0025 + RC.heat * .007 + (P.moving ? .003 : 0) + air * .5 : .012 + RC.heat * .02 + (P.moving ? (P.sprint ? .026 : .014) : 0) + air;
 }
 export function fireRecoil() {
   const a = P.aim, k = G.desk ? 1 : .72;                       // dokunmatikte telafi zor: daha yumuşak
+  if (P.wp) { // pompalı: tek, ağır tepme
+    const up = (a ? .05 : .062) * k, side = rand(-.012, .012) * k; RC.tp += up * .85; RC.ty += side * .7; P.pitch = clamp(P.pitch + up * .15, -1.3, 1.3); P.yaw += side * .3;
+    RC.back.kick(a ? 2.4 : 3.5); RC.up.kick(a ? 1.5 : 4.2); RC.roll.kick(rand(-1, 1) * (a ? 1 : 2.4)); RC.side.kick(rand(-1, 1) * .2); RC.punch.kick(.35 * k); RC.fov.kick(a ? -26 : -44); RC.rattle = (a ? .003 : .0055) * k; RC.heat = Math.min(1, RC.heat + .45); RC.shots++; RC.idle = 0; return;
+  }
   const up = (RC.shots == 0 ? 1.35 : 1 - RC.heat * .5) * (a ? .0105 : .016) * k;
   const side = (Math.sin(RC.shots * .62) * .0062 * RC.heat + rand(-.0022, .0022)) * (a ? .8 : 1.1) * k; // önce yukarı, sonra sağa sola
   RC.tp += up * .78; RC.ty += side * .6; P.pitch = clamp(P.pitch + up * .22, -1.3, 1.3); P.yaw += side * .4;

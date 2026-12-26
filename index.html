@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ada Harekâtı</title>
-<meta name="claude:search" content="Tarayıcıda oynanan, Türkçe 3D birinci şahıs nişancı (FPS) oyunu. Üç tropik adada giderek zorlaşan düşman dalgalarına karşı savaşılır; AKM, el bombası, jetpack ve patlayan gaz tüpleri vardır. Hikâye bölümünde siperlerle dolu, ilerledikçe gelen düşmanlarla çatışılan on çizgisel mekân vardır: çıkarma kumsalı, siper hattı, kayıp tapınak, yıkık kasaba, liman, fabrika, kızıl kanyon, karlı geçit, metro tüneli, gece hava üssü; mekânlarda içine girilebilen, düşmanların da kullandığı binalar bulunur. Dokunmatik ekranla ya da klavye ve fareyle oynanır. Wave shooter / survival türünde.">
+<meta name="claude:search" content="Tarayıcıda oynanan, Türkçe 3D birinci şahıs nişancı (FPS) oyunu. Üç tropik adada giderek zorlaşan düşman dalgalarına karşı savaşılır; AKM, pompalı tüfek, el bombası, jetpack ve patlayan gaz tüpleri vardır. Hikâye bölümünde siperlerle dolu, ilerledikçe gelen düşmanlarla çatışılan on çizgisel mekân vardır: çıkarma kumsalı, siper hattı, kayıp tapınak, yıkık kasaba, liman, fabrika, kızıl kanyon, karlı geçit, metro tüneli, gece hava üssü; mekânlarda içine girilebilen, düşmanların da kullandığı binalar bulunur. Dokunmatik ekranla ya da klavye ve fareyle oynanır. Wave shooter / survival türünde.">
 </head>
 <body>
-<main id="menu" data-s="menu">
-  <img id="cover" alt="" src="/assets/ui/kapak0.webp" srcset="/assets/ui/kapak0-k.webp 1200w, /assets/ui/kapak0.webp 1920w" sizes="max(100vw, 178vh)">
+<main id="menu" data-s="menu" data-kapak="0">
+  <img id="cover" alt="" src="/assets/ui/kapak0.webp" srcset="/assets/ui/kapak0-k.webp 1200w, /assets/ui/kapak0.webp 2560w" sizes="max(100vw, 178vh)">
+  <div id="flas"></div>
+  <img id="asker" alt="" src="/assets/ui/asker.webp" srcset="/assets/ui/asker-k.webp 1200w, /assets/ui/asker.webp 2560w" sizes="max(100vw, 178vh)">
+  <canvas id="kor" aria-hidden="true"></canvas>
   <div id="panel">
     <h1 id="mTitle">ADA HAREKÂTI</h1>
     <p id="mText">Üç ada, her adada üç dalga. Her dalga bir öncekinden zor.</p>
@@ -19,9 +22,11 @@
       <button id="go">Oyuna başla</button>
       <button id="storyBtn" class="alt">Hikâye bölümü</button>
       <button id="restart" class="alt" hidden>Baştan başla</button>
-      <button id="kalite" class="alt"></button>
-      <button id="fpsBtn" class="alt"></button>
-      <button id="helpBtn" class="alt" aria-expanded="false" aria-controls="mHelp">Kontroller</button>
+      <div id="ayar">
+        <button id="helpBtn" aria-expanded="false" aria-controls="mHelp">Kontroller</button>
+        <button id="kalite"></button>
+        <button id="fpsBtn"></button>
+      </div>
     </div>
   </div>
   <section id="mHelp" aria-label="Kontroller"></section>
@@ -30,6 +35,7 @@
   <div id="hurt"></div>
   <div id="top"></div>
   <div id="hpw"><div id="hp"></div></div>
+  <div id="silah"></div>
   <div id="ammo"></div>
   <div id="nade"></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
@@ -44,6 +50,7 @@
   <button class="tb" id="bFire">ATEŞ</button>
   <button class="tb" id="bAim">NİŞAN</button>
   <button class="tb" id="bReload">ŞARJÖR</button>
+  <button class="tb" id="bGun">SİLAH</button>
   <button class="tb" id="bJump">ZIPLA</button>
   <button class="tb" id="bNade">BOMBA</button>
   <button class="tb" id="bDuck">ÇÖMEL</button>

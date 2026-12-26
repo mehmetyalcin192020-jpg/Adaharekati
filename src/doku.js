@@ -79,6 +79,13 @@ export function initTextures(renderer) {
     on = check(); if (!on) { viaCPU = true; while (gl.getError()); on = check(); }
   } catch (e) { on = false; console.warn(e); } stat.on = on; stat.cpu = viaCPU; stat.bytes = 0; R.resetState();
 }
+/** resim ve bitmap ekran kartında aynı pikselleri veriyor mu (havuz.js) */
+export function same(im, bmp) {
+  const w = im.width, h = im.height, f = gl.createFramebuffer(), px = [im, bmp].map(s => {
+    const t = gl.createTexture(), d = new Uint8Array(w * h * 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, s == im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, s); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.deleteTexture(t); return d; });
+  gl.deleteFramebuffer(f); R.resetState(); let worst = 0; for (let i = 0; i < px[0].length; i++) worst = Math.max(worst, Math.abs(px[0][i] - px[1][i])); stat.fark = worst; return worst <= 1 && !gl.getError() && bmp.width == w && bmp.height == h;
+}
 const WRAP = { [THREE.RepeatWrapping]: 10497, [THREE.ClampToEdgeWrapping]: 33071, [THREE.MirroredRepeatWrapping]: 33648 };
 /** görüntünün ana bellekteki yerini bırakır (boyutu kalır) */
 function free(t) { const i = t.image, w = i.width, h = i.height; if (i instanceof HTMLCanvasElement) i.width = i.height = 0; else i.close?.(); t.source.data = { width: w, height: h }; }

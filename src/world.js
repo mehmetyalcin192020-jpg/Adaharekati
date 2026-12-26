@@ -7,6 +7,7 @@ import { scene, camera, look, casting, shadowDirty, LOW } from './scene.js';
 import { Horizon, seen, spheres, view } from './gorus.js';
 import { STAT } from './golge.js';
 import { simple, faded } from './lod.js';
+import { lite, near, ORDER, GRASS, GRASS_AT, TREE, TREE_AT } from './uzakmal.js';
 import { prime } from './bvh.js';
 import { tex, models } from './assets.js';
 import { MAXTEX, clamp } from './utils.js';
@@ -324,7 +325,7 @@ export class World {
     for (let i = 0; i < n; i += rows) {
       const e = Math.min(n, i + rows), q = new THREE.BufferGeometry(), cut = (a, w) => a.slice(i * K * w, (e + 1) * K * w), id = []; for (let r = 0; r < e - i; r++) for (let j = 1; j < K; j++) { const c = (r + 1) * K + j, d = c - K; id.push(d - 1, d, c - 1, d, c, c - 1); }
       q.setAttribute('position', new F32(cut(p, 3), 3)); q.setAttribute('normal', new F32(cut(N, 3), 3)); q.setAttribute('uv', new F32(cut(uv, 2), 2)); q.setAttribute('color', new F32(cut(C, 3), 3)); q.setAttribute('aB', new F32(cut(B, 1), 1)); q.setIndex(id); const s = -8 + (i + e) / 2 * st; this.bake(q, s);
-      const m = new THREE.Mesh(q, mat); m.receiveShadow = true; if (L.landShadow) casting(m); this.group.add(m); this.chunks.push({ s, m }); this.solid(q, new M4(), L.surf ?? 'sand', s, { ground: true });
+      const m = new THREE.Mesh(q, mat); m.renderOrder = ORDER.land; m.receiveShadow = true; if (L.landShadow) casting(m); this.group.add(m); this.chunks.push({ s, m }); this.solid(q, new M4(), L.surf ?? 'sand', s, { ground: true });
     }
   }
   /** yerleştirme bitti: ağları kur */
@@ -336,19 +337,19 @@ export class World {
       if (k.lampy && !k.plain) { for (const e of I) { const r = this.light(e.x, e.y + 1, e.z, e.s); e.L = Float32Array.from(r); } }
       // uzaklık basamakları: 0 tam model, sonrakiler sade kopya
       const tri = k.parts.reduce((a, p) => a + (p.geo.index?.count ?? 0) / 3, 0), size = Math.max(...k.box.getSize(new THREE.Vector3()).toArray()), many = !k.plain && k.lod !== false && tri > 390 && I.length > 14 && k.parts.every(p => p.geo.index);
-      for (const e of I) e.z2 = Math.hypot(e.e[0], e.e[1], e.e[2]); const top = LOW && tri > 6000 && k.parts.every(p => p.geo.index) ? Math.min(.3, 9000 / tri) : 1; k.steps = k.uzak ? [1, 0] : many ? !LOW && tri > 40000 ? [1, .3, .09, .02] : tri > 8000 ? [top, .22, .05] : [1, .4, .12] : [top]; const miss = k.steps.map(() => 0); let leaf = false; k.fade = false;
+      for (const e of I) e.z2 = Math.hypot(e.e[0], e.e[1], e.e[2]); const top = LOW && tri > 6000 && k.parts.every(p => p.geo.index) ? Math.min(.3, 9000 / tri) : 1; k.steps = k.uzak ? [1, 0] : many ? !LOW && /^ot\d/.test(k.name) ? GRASS : !LOW && tri > 40000 ? TREE : tri > 8000 ? [top, .22, .05] : [1, .4, .12] : [top]; const miss = k.steps.map(() => 0); let leaf = false; k.fade = false;
       const dyn = w => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * w), w); a.setUsage(THREE.DynamicDrawUsage); return a; };
-      k.levels = k.steps.map(f => { const M4s = dyn(16), Cs = dyn(3), lamp = k.lampy && !k.plain ? [dyn(3), dyn(3)] : null, hit = k.parts.some(p => p.geo.attributes.aSway) ? new THREE.InstancedBufferAttribute(new Float32Array(cap), 1) : null; return (f ? k.parts : k.uzak).map(({ geo, mat }) => { // basamağın bütün parçaları aynı örnek verisini kullanır
+      k.levels = k.steps.map((f, lv) => { const M4s = dyn(16), Cs = dyn(3), lamp = k.lampy && !k.plain ? [dyn(3), dyn(3)] : null, hit = k.parts.some(p => p.geo.attributes.aSway) ? new THREE.InstancedBufferAttribute(new Float32Array(cap), 1) : null; return (f ? k.parts : k.uzak).map(({ geo, mat }) => { // basamağın bütün parçaları aynı örnek verisini kullanır
         if (f && f < 1 && geo.index.count > 180) { geo = simple(geo, f); const i = k.steps.indexOf(f); if (geo.userData.thin) leaf = true; else miss[i] = Math.max(miss[i], geo.userData.err); }
         if (many && (mat.alphaTest > 0 || mat.alphaToCoverage)) { k.fade = true; faded(mat); }
-        const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.attributes[n] = geo.attributes[n]; g.boundingSphere = geo.boundingSphere; const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = M4s; m.instanceColor = Cs; m.frustumCulled = false; m.receiveShadow = !k.plain; m.count = 0; m.visible = false;
+        const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.attributes[n] = geo.attributes[n]; g.boundingSphere = geo.boundingSphere; const sway = geo.attributes.aSway, m = new THREE.InstancedMesh(g, sway ? lv ? lite(mat) : near(mat) : mat, 0); if (sway) m.renderOrder = ORDER.leaf(lv); m.instanceMatrix = M4s; m.instanceColor = Cs; m.frustumCulled = false; m.receiveShadow = !k.plain; m.count = 0; m.visible = false;
         if (geo.attributes.aSway) g.setAttribute('aHit', hit); if (lamp) { g.setAttribute('aL', lamp[0]); g.setAttribute('aD', lamp[1]); }
         if (k.plain) m.renderOrder = 1; this.group.add(m); return m;
       }); }); k.meshes = k.levels.flat();
       /* gölge verenler ayrı listede: kadraj dışındaki ağacın da gölgesi düşer */
       if (k.cast) k.shade = k.levels.map(l => { const M = dyn(16); return l.map(o => { const g = new THREE.BufferGeometry(); g.index = o.geometry.index; for (const n of ['position', 'normal', 'uv']) if (o.geometry.attributes[n]) g.attributes[n] = o.geometry.attributes[n]; g.boundingSphere = o.geometry.boundingSphere; const m = new THREE.InstancedMesh(g, o.material, 0); m.instanceMatrix = M; m.frustumCulled = false; m.castShadow = true; m.layers.set(STAT); m.visible = false; this.group.add(m); return m; }); });
       // geçiş uzaklığı (ölçek 1 için): sapma ekranda bir pikselin altına inince; seyrelen yapraklar yumuşak geçişle
-      if (k.uzak) k.sw = [34]; else if (many) { const q = leaf ? size * (LOW ? 4.6 : 6.5) : 0, u = PX * (k.fade ? 1.4 : 2), f = 1 * (LOW ? .75 : 1), a = Math.max(miss[1] * u, size * 3.2 * f, q), b = Math.max(miss[2] * u, size * 7 * f, q * 2.4, a * 1.5); k.sw = [a, b]; if (k.steps.length == 4) { const D = MAXTEX < 4096 ? .7 : 1, c = Math.max(miss[1] * u, size * 3 * D), d = Math.max(miss[2] * u, size * 6.5 * D, c * 1.4); k.sw = [c, d, Math.max(miss[3] * u * .6, size * 13 * D, d * 1.4)]; } }
+      if (k.uzak) k.sw = [34]; else if (many) { const q = leaf ? size * (LOW ? 4.6 : 6.5) : 0, u = PX * (k.fade ? 1.4 : 2), f = 1 * (LOW ? .75 : 1), a = Math.max(miss[1] * u, size * 3.2 * f, q), b = Math.max(miss[2] * u, size * 7 * f, q * 2.4, a * 1.5); k.sw = [a, b]; if (k.steps == GRASS) k.sw = GRASS_AT; else if (k.steps == TREE) k.sw = TREE_AT.map(t => t * size * (MAXTEX < 4096 ? .7 : 1)); }
       if (k.fade) for (const l of k.levels) { const a = dyn(1); for (const m of l) m.geometry.setAttribute('aF', a); }
     }
     for (const n of DOLU) for (const e of [...this.kinds.get(n)?.items ?? []].sort((a, b) => a.y - b.y)) this.hor.solid(e.e, this.kinds.get(n).box); this.hor.close();
@@ -363,7 +364,7 @@ export class World {
   }
   /** Örneğin uzaklık basamağı; geçişteyse iki basamak birden: FI ilk basamak, FW ilk basamağın payı */
   step(k, e, d) {
-    FI = 0; FW = 1; const S = k.sw; if (S) for (let j = 0; j < S.length; j++) { const r = Math.max(14 + j * 14, S[j] * e.z2); if (d < r) break; if (k.fade && d < r * 1.18) { FI = j; FW = 1 - (d - r) / (r * .18); break; } FI = j + 1; }
+    FI = 0; FW = 1; const S = k.sw; if (S) for (let j = 0; j < S.length; j++) { const r = k.fade ? S[j] * e.z2 : Math.max(14 + j * 14, S[j] * e.z2); if (d < r) break; if (k.fade && d < r * 1.18) { FI = j; FW = 1 - (d - r) / (r * .18); break; } FI = j + 1; }
   }
   /** s çevresindeki örnek aralığı */
   span(k, s, far) { const S = k.s; let a = 0, b = S.length; while (a < b) { const m = a + b >> 1; S[m] < s - far ? a = m + 1 : b = m; } SA = a; b = S.length; while (a < b) { const m = a + b >> 1; S[m] < s + far ? a = m + 1 : b = m; } SB = a; }

@@ -5,7 +5,7 @@ import { P } from './state.js';
 
 let ac, out, verb, noiseBuf;
 const bufs = {};
-const files = (n, k, ext = 'wav') => Array.from({ length: k }, (_, i) => `./assets/sfx/${n}${k > 1 ? i + 1 : ''}.${ext}`);
+const files = (n, k) => Array.from({ length: k }, (_, i) => n + (k > 1 ? i + 1 : ''));
 const SAMPLES = { shot: files('atis', 5), magOut: files('sarjor_cikar', 1), magIn: files('sarjor_tak', 1), bolt: files('kurma', 1), hit: files('et', 4), armor: files('zirh', 2), wood: files('tahta', 3), rock: files('tas', 3), fall: files('dus', 2), step: files('adim', 6), boom: files('patlama', 2), pain: files('aci', 5, 'mp3'), death: files('olum', 6, 'mp3') };
 
 export function audio() {
@@ -26,8 +26,9 @@ export function audio() {
   } catch (e) { console.warn('ses açılamadı', e); }
 }
 async function loadSamples() {
+  const J = await fetch('./assets/sfx/sesler.json').then(r => r.json()).catch(() => ({})), raw = s => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i); return o.buffer; }; // hepsi tek dosyada: ses/paketle.mjs
   await Promise.all(Object.entries(SAMPLES).map(async ([k, list]) => {
-    const r = await Promise.all(list.map(u => fetch(u).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).catch(() => null)));
+    const r = await Promise.all(list.map(async n => J[n] ? ac.decodeAudioData(raw(J[n])).catch(() => null) : null));
     const ok = r.filter(Boolean); if (ok.length) bufs[k] = ok;
   }));
 }
@@ -75,6 +76,17 @@ export const sfx = def({
     if (heat < .5) for (const [d, pan, v] of [[.19, -.8, .07], [.33, .8, .045]]) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(g); hiss(p, { dur: .3, f0: 900, f1: 140, vol: v, delay: d * k, attack: .015 }); } // karşı kıyıdan dönen yankı
     click(g, 2500, .06, .045); if (left < 7) osc(g, { f0: 1900 + (7 - left) * 170, dur: .07, vol: .035 + (7 - left) * .012, type: 'triangle', delay: .03 }); // şarjör boşalırken tınlar
   },
+  /** pompalı: kalın patlama, göğse vuran bas, uzun kuyruk */
+  shotgun() {
+    const g = at(null, 1.15, .5), k = rand(.96, 1.04); hiss(g, { dur: .02, type: 'highpass', f0: 3600 * k, f1: 1800, vol: .5 }); play('shot', g, 1, .62 * k); play('shot', g, .5, .84 * k); play('boom', g, .34, 1.9 * k);
+    hiss(g, { dur: .2, f0: 5200 * k, f1: 220, vol: .8 }); osc(g, { f0: 118 * k, f1: 27, dur: .3, vol: 1 }); osc(g, { f0: 62, f1: 24, dur: .42, vol: .55, delay: .015 }); hiss(g, { dur: .95, f0: 1100, f1: 90, vol: .26, delay: .04 });
+    for (const [d, pan, v] of [[.21, -.8, .13], [.38, .8, .09]]) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(g); hiss(p, { dur: .42, f0: 700, f1: 100, vol: v, delay: d * k, attack: .02 }); }
+  },
+  /** "şak-şak": pompa geri, pompa ileri */
+  pump() { const g = at(null, 1, .12); for (const [d, f, v] of [[0, 1500, .75], [.2, 1150, .9]]) { hiss(g, { dur: .085, type: 'bandpass', f0: f * .8, f1: f * 1.6, q: 1.1, vol: .3, delay: d }); click(g, f * 1.25, v, d + .075); osc(g, { f0: 230, f1: 120, dur: .05, vol: .3, delay: d + .075 }); } },
+  shellIn() { const g = at(null, 1, .06); hiss(g, { dur: .06, type: 'bandpass', f0: 900, f1: 1500, q: 1.4, vol: .22 }); click(g, 1750 * rand(.94, 1.06), .6, .05); osc(g, { f0: 260, f1: 150, dur: .05, vol: .22, delay: .05 }); },
+  hull(pos) { const g = at(pos, .6, .05); for (let i = 0; i < 3; i++) { osc(g, { f0: rand(620, 820), f1: 430, dur: .05, vol: .16 / (i + 1), type: 'triangle', delay: i * rand(.07, .11) }); hiss(g, { dur: .02, type: 'bandpass', f0: 2400, f1: 1500, q: 2, vol: .16 / (i + 1), delay: i * .09 }); } },
+  swap() { const g = at(null, .8, .06); hiss(g, { dur: .16, type: 'bandpass', f0: 500, f1: 1300, q: .8, vol: .3, attack: .04 }); click(g, 1500, .3, .16); hiss(g, { dur: .14, type: 'bandpass', f0: 1200, f1: 600, q: .8, vol: .26, delay: .3, attack: .03 }); click(g, 2100, .4, .46); },
   enemyShot(pos) {
     const g = at(pos, .9, .4);
     if (play('shot', g, .8, rand(.8, .9))) return; // daha kalın: kendi silahından ayırt edilsin

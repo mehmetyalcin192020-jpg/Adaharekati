@@ -16,7 +16,7 @@ function canvasTex(size, draw) {
 }
 
 /* ---------- yumuşak parçacıklar (duman, toz, kan, kıvılcım): tek çizim çağrısı ---------- */
-const N = 1000;
+const N = LOW ? 1000 : 1800;
 const parts = Array.from({ length: N }, () => ({ life: 0 }));
 let head = 0;
 const pg = new THREE.BufferGeometry();
@@ -108,6 +108,11 @@ const chips = new Debris(new THREE.TetrahedronGeometry(1), new THREE.MeshStandar
 const gibG = new THREE.SphereGeometry(1, 9, 7); { const p = gibG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .3 * Math.sin(x * 4 + 1) * Math.sin(z * 5) + .24 * Math.sin(y * 6 + x * 3); p.setXYZ(i, x * k, y * k * .5, z * k * 1.25); } gibG.computeVertexNormals(); }
 const gibs = new Debris(gibG, new THREE.MeshStandardMaterial({ color: 0x4a0806, roughness: .5, envMapIntensity: .4 }), LOW ? 30 : 70, p => drops.add(p.clone().setY(G.floorY(p.x, p.z)), UP, rand(.12, .3)));
 const SH = new THREE.Vector3(1.15, 1.15, 1.15);
+/* 12 kalibre boş kovan: pirinç dip, ağzı açılmış kırmızı plastik gövde */
+const hullG = new THREE.LatheGeometry([[0, 0], [.0109, 0], [.0109, .0014], [.0099, .0017], [.0100, .015], [.0098, .0152], [.0097, .064], [.0088, .0655], [.0085, .062], [.0084, .02], [0, .02]].map(([x, y]) => new THREE.Vector2(x, y - .032)), 18);
+{ const p = hullG.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(p.getY(i) < -.0169 ? [.62, .4, .15] : [.42, .02, .014], i * 3); hullG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+const hulls = new Debris(hullG, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .25, roughness: .36, side: THREE.DoubleSide }), LOW ? 10 : 24, p => sfx.hull(p));
+export const ejectHull = (pos, vel) => { hulls.add(pos, vel, SH, LOW ? 5 : 16); particle(pos, { color: 0xcfc8bd, size: .035, grow: .3, life: .4, a: .22, vx: vel.x * .25, vy: vel.y * .25, vz: vel.z * .25, drag: 4 }); };
 export const ejectShell = (pos, vel) => { shells.add(pos, vel, SH, LOW ? 4 : 14); particle(pos, { color: 0xcfc8bd, size: .02, grow: .22, life: .28, a: .16, vx: vel.x * .25, vy: vel.y * .25, vz: vel.z * .25, drag: 4 }); };
 
 /* ---------- mermi izi: namludan hedefe uçan parlak çizgi ---------- */
@@ -218,6 +223,13 @@ export function blood(point, dir, head) {
   n0.y += .35; spray(point, n0, n(7), .8, 2.4, { color: 0x6a0608, size: .034 * far, life: 1.4, a: .98, kind: 1, g: 11, floor: true, stain: .19 });
   spray(point, dir, n(head ? 12 : 7), .45, 4.2, { color: 0x6a0608, size: .034 * far, life: 1.4, a: .98, kind: 1, g: 11, floor: true, stain: .24 });
 }
+/** Pompalı isabeti: kan bulutu, uzun damla yağmuru ve et parçaları. @param k yakınlık 0..1 */
+export function shotBlood(point, dir, k) {
+  const n = v => Math.round(v * k * (LOW ? .5 : 1)); n0.copy(dir).negate();
+  spray(point, dir, n(16), .55, 5.5, { color: 0x780a0c, size: .22, grow: 2.3, life: .62, a: .5, drag: 4 }); spray(point, n0, n(8), .8, 2.4, { color: 0x8c0d0f, size: .16, grow: 1.5, life: .4, a: .68, drag: 5.5 });
+  spray(point, dir, n(34), .6, 8, { color: 0x6a0608, size: .042, life: 1.5, a: .98, kind: 1, g: 11, floor: true, stain: .26 }); n0.y += .5; spray(point, n0, n(16), .9, 3.4, { color: 0x6a0608, size: .038, life: 1.5, a: .98, kind: 1, g: 11, floor: true, stain: .22 });
+  for (let i = 0; i < n(7); i++) { V.set(rand(-.6, .6), rand(-.1, .9), rand(-.6, .6)).add(dir).multiplyScalar(rand(2.5, 6)); const r = rand(.012, .03); gibs.add(point, V, n0.set(r, r * rand(.6, 1.4), r * rand(.8, 1.8)), rand(4, 7)); }
+}
 /** Vurulan düşmanın arkasında, merminin yönünde yere serpilen kan */
 export function groundBlood(x, z, dir, size) {
   const l = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / l, dz = dir.z / l, d = .15 + size * .45; splats.add(n0.set(x + dx * d, G.floorY(x + dx * d, z + dz * d), z + dz * d), UP, size, new THREE.Vector3(dx, 0, dz), .3);
@@ -271,12 +283,17 @@ export function muzzleFx(pos, dir, big = 1) {
   spray(pos, dir, 3, .18, 2.6 * big, { color: 0xcfc8bd, size: .06 * big, grow: .55, life: .4, a: .16, drag: 5 });
   spray(pos, dir, 4, .35, 9, { color: 0xffb45a, size: .018 * big, life: .09, kind: 2 });
 }
+/** Pompalının ağız alevi: ileri fışkıran ateş topu, kıvılcım ve kalın duman */
+export function blastFx(pos, dir, k = 1) {
+  spray(pos, dir, 7, .16, 7, { color: 0xff7a20, hdr: 4, size: .11 * k, grow: 2.2 * k, life: .075, a: .75, drag: 6 }); spray(pos, dir, 3, .1, 4, { color: 0xffd080, hdr: 7, size: .09 * k, grow: 1.6 * k, life: .05, a: .9, drag: 5 });
+  spray(pos, dir, LOW ? 8 : 18, .3, 15, { color: 0xffa040, hdr: 3, size: .014, life: .22, kind: 2, g: 5, drag: 3 }); spray(pos, dir, LOW ? 4 : 8, .22, 4.6, { color: 0xbdb6ab, size: .1 * k, grow: .75, life: .95, a: .17 * k, drag: 4 });
+}
 export const muzzleGlow = (pos, s = .5) => particle(pos, { color: 0xffb04a, size: s, life: .05, a: .9, kind: 2 });
 
-export function resetEffects() { parts.forEach(p => p.life = 0); for (const d of [holes, craters, splinters, stains, splats, drops, scorch]) d.clear(); if (boomL) boomL.intensity = 0; [shells, chips, gibs].forEach(d => d.items.forEach(e => { if (e.life > 0) e.life = 1e-4; })); tracers.forEach(t => { t.on = false; t.o.visible = false; }); }
+export function resetEffects() { parts.forEach(p => p.life = 0); for (const d of [holes, craters, splinters, stains, splats, drops, scorch]) d.clear(); if (boomL) boomL.intensity = 0; [shells, hulls, chips, gibs].forEach(d => d.items.forEach(e => { if (e.life > 0) e.life = 1e-4; })); tracers.forEach(t => { t.on = false; t.o.visible = false; }); }
 export function updateEffects(dt, height) {
   if (boomL) boomL.intensity = boomL.intensity > .5 ? boomL.intensity * Math.exp(-dt * 8) : 0;
-  pMat.uniforms.h.value = height / 2; updateParticles(dt); shells.update(dt); chips.update(dt); updateTracers(dt); stains.update(dt); splats.update(dt); gibs.update(dt);
+  pMat.uniforms.h.value = height / 2; updateParticles(dt); shells.update(dt); hulls.update(dt); chips.update(dt); updateTracers(dt); stains.update(dt); splats.update(dt); gibs.update(dt);
   G.fx = G.fx.filter(f => { f.life -= dt; f.update(f, dt); if (f.life <= 0) { f.o.removeFromParent(); return false; } return true; });
 }
 /** Kendi güncellemesi olan tek nesneler (düşen şarjör, düşen silah) */

@@ -11,7 +11,8 @@ import { tex, part, models } from './assets.js';
 import { buildTubes, nearTube } from './tubes.js';
 import { setLit } from './effects.js';
 import { foliageKit } from './foliage.js';
-import { simple, faded } from './lod.js';
+import { simple, faded, ahead } from './lod.js';
+import { lite, near, ORDER, GRASS, GRASS_AT, TREE } from './uzakmal.js';
 
 /* az/el: güneşin yönü ve yüksekliği (derece) · skySun: gökyüzü fotoğrafında güneşin yatay yeri · haze: ufuk ve sis rengi (doğrusal)
    hemiC: gölgelere dolan gök ışığının rengi · lift/gain/sat/con/vig: renk düzeni · dust: havadaki toz ve dumanın aldığı ışık · cloud: bulut gölgesinin koyuluğu · rays: güneş huzmesi · veg: bitki örtüsü · sand/soil: zemin renkleri */
@@ -77,7 +78,7 @@ function ground() {
   const A = LOW ? 128 : 180, rs = [0]; for (let r = 1.2; r < R - 1; r += 1.5) rs.push(r); for (let r = R - 1; r < R + 26; r += .8) rs.push(r); for (let r = R + 27; r < HM; r += 6) rs.push(r);
   const p = [], v = [], ix = [], uv = []; rs.forEach((r, j) => { for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; p.push(x, height(x, z), z); uv.push(x, z); v.push(vegAt(x, z)); if (j && i) { const c = j * (A + 1) + i, d = c - A - 1; ix.push(d - 1, d, c - 1, d, c, c - 1); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aVeg', new THREE.Float32BufferAttribute(v, 1)); g.setIndex(ix); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, groundMat()); m.receiveShadow = true; G.world.add(m);
+  const m = new THREE.Mesh(g, groundMat()); m.receiveShadow = true; m.renderOrder = ORDER.land; G.world.add(m);
   /* mermi çarpması için basit zemin */
   const q = new THREE.RingGeometry(.01, R + 24, 48, 16).rotateX(-Math.PI / 2), P = q.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, Math.hypot(P.getX(i), P.getZ(i)) < R ? 0 : height(P.getX(i), P.getZ(i))); solid(q, new THREE.Matrix4(), 'sand');
 }
@@ -94,18 +95,20 @@ class Tier {
   constructor(geo, mat, list, o) {
     const T = geo.index.count / 3, n = list.length, many = !LOW && !o.crown && T * 3 > 2000, I = k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; geo.boundingSphere ?? geo.computeBoundingSphere(); this.list = list; this.crown = !!o.crown; const R = geo.boundingSphere.radius * 1.6; if (many) faded(mat);
     for (const e of list) { const a = e.m = Float32Array.from(e.m.elements); e.k = Math.hypot(a[0], a[1], a[2]); e.c ??= new THREE.Color(1, 1, 1); } this.B = spheres([geo], list.map(e => e.m));
-    const D = MAXTEX < 4096 ? .7 : 1; this.sw = many ? [Math.max(T > 5000 ? 8 : 5.5, R * 3) * D, Math.max(T > 5000 ? 18 : 13, R * 7.5) * D] : []; this.at = new Uint16Array(n);
-    this.V = (many ? T > 5000 ? [1, .22, .05] : [1, .32, .07] : [1]).map(f => {
+    const D = MAXTEX < 4096 ? .7 : 1; const grass = many && foliageKit().grass == mat; this.sw = grass ? GRASS_AT.map(d => d * D) : many ? [Math.max(T > 5000 ? 8 : 5.5, R * 3) * D, Math.max(T > 5000 ? 18 : 13, R * 7.5) * D] : []; this.at = new Uint16Array(n); this.ord = Uint16Array.from(list, (e, i) => i); this.dst = new Float32Array(n);
+    this.V = (grass ? GRASS : many ? T > 5000 ? [1, .22, .05] : [1, .32, .07] : [1]).map((f, i) => {
       const s = f < 1 ? simple(geo, f) : geo, g = new THREE.BufferGeometry(); g.index = s.index; for (const k in s.attributes) g.attributes[k] = s.attributes[k]; if (many) g.setAttribute('aF', I(1)); if (g.attributes.aSway) g.setAttribute('aHit', I(1));
-      const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = I(16); m.instanceColor = I(3); m.receiveShadow = true; m.frustumCulled = false; G.world.add(m); return m;
+      const plant = g.attributes.aSway, m = new THREE.InstancedMesh(g, plant ? i ? lite(mat) : near(mat) : mat, 0); if (plant) m.renderOrder = ORDER.leaf(i); m.instanceMatrix = I(16); m.instanceColor = I(3); m.receiveShadow = true; m.frustumCulled = false; G.world.add(m); return m;
     });
     if (o.cast ?? true) this.S = this.V.map(v => { const g = new THREE.BufferGeometry(); g.index = v.geometry.index; for (const k of ['position', 'normal', 'uv']) if (v.geometry.attributes[k]) g.attributes[k] = v.geometry.attributes[k]; const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = I(16); m.castShadow = true; m.frustumCulled = false; m.layers.set(STAT); G.world.add(m); return m; });
   }
+  /** yakından uzağa: öndeki yaprak arkadakini örter. Sıra bir öncekine çok yakın olduğundan araya yerleştirme yeter */
+  sort(x, z) { const O = this.ord, D = this.dst, L = this.list; for (let i = 0; i < L.length; i++) { const a = L[i].m; D[i] = (a[12] - x) ** 2 + (a[14] - z) ** 2; } if (!this.sorted) { this.sorted = true; O.sort((a, b) => D[a] - D[b]); return; } for (let i = 1; i < O.length; i++) { const o = O[i], d = D[o]; let j = i - 1; while (j >= 0 && D[O[j]] > d) { O[j + 1] = O[j]; j--; } O[j + 1] = o; } }
   /** @param V doldurulacak basamaklar, ok: küre sınaması */
   put(V, ok, x, z, shade) {
-    for (const v of V) v.count = 0; const S = this.sw, B = this.B, L = this.list;
-    for (let q = 0; q < L.length; q++) {
-      const b = q * 4; if (!ok(B[b], B[b + 1], B[b + 2], B[b + 3])) continue; const e = L[q], a = e.m, d = Math.hypot(a[12] - x, a[14] - z);
+    for (const v of V) v.count = 0; const S = this.sw, B = this.B, L = this.list, O = this.ord; if (!shade) this.sort(x, z);
+    for (let o = 0; o < L.length; o++) {
+      const q = O[o], b = q * 4; if (!ok(B[b], B[b + 1], B[b + 2], B[b + 3])) continue; const e = L[q], a = e.m, d = Math.hypot(a[12] - x, a[14] - z);
       let i = 0, w = 1; for (let j = 0; j < S.length; j++) { const r = S[j] * Math.max(.6, e.k); if (d < r) break; if (d < r * 1.2) { i = j; w = 1 - (d - r) / (r * .2); break; } i = j + 1; }
       for (let t = 0; t < (w < 1 ? 2 : 1); t++) { const v = V[i + t], n = v.count++; v.instanceMatrix.array.set(a, n * 16); if (shade) continue; const C = v.instanceColor.array; C[n * 3] = e.c.r; C[n * 3 + 1] = e.c.g; C[n * 3 + 2] = e.c.b; if (S.length) v.geometry.attributes.aF.array[n] = w < 1 ? t ? -w : w : 0; if (this.crown) this.at[n] = q; }
     }
@@ -146,12 +149,16 @@ function shrub(x, z, L) { if (nearTube(x, z, 1.1)) return; const K = foliageKit(
 function coast(x, z, L) { const m0 = part('kiyi'), s = rand(1, 1.7), m = mtx(x, height(x, z) - .02 * s, z, rand(0, 6.28), s).clone(); inst(m0.geometry, m0.material, m, mul(L.rockC, .85, 1.1)); solid(m0.geometry, m, 'rock'); G.colliders.push({ x, z, r: 1.55 * s }); }
 
 const norm = {}; // kaya geometrisi: merkezlenmiş, yatay yarıçapı 1
-function rockGeo(n) { if (norm[n]) return norm[n]; const m = part(n), g = m.geometry.clone(); g.computeBoundingBox(); const b = g.boundingBox, s = 2 / ((b.max.x - b.min.x + b.max.z - b.min.z) / 2); g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2).scale(s, s, s); const f = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < f.length; i++)f[i] = g.attributes.position.array[i]; g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.computeBoundingSphere(); g.computeBoundingBox(); return norm[n] = { g, mat: m.material }; }
+function rockGeo(n) { if (norm[n]) return norm[n]; const m = part(n), g = m.geometry.clone(); g.userData = {}; g.computeBoundingBox(); const b = g.boundingBox, s = 2 / ((b.max.x - b.min.x + b.max.z - b.min.z) / 2); g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2).scale(s, s, s); const f = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < f.length; i++)f[i] = g.attributes.position.array[i]; g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.computeBoundingSphere(); g.computeBoundingBox(); return norm[n] = { g, mat: m.material }; }
 function rock(x, z, L) {
   const s = rand(.8, 2.2), k = Math.random() < .55 ? rockGeo('kaya1') : rockGeo('kaya2'), h = rand(.85, 1.25), m = mtx(x, -.27 * s, z, rand(0, 6.28), [s, s * h, s * rand(.85, 1.05)], rand(-.08, .08), rand(-.08, .08)).clone();
   inst(k.g, k.mat, m, mul(L.rockC, .8, 1.1)); solid(k.g, m, 'rock'); G.colliders.push({ x, z, r: s * .92 }); dress(x, z, s * .95, s * 1.35, 4);
   if (Math.random() < .6) { const t = rand(0, 6.28), q = rand(.2, .4) * s; inst(k.g, k.mat, mtx(x + Math.cos(t) * s * 1.15, -.05, z + Math.sin(t) * s * 1.15, rand(0, 6), q), mul(L.rockC, .75, 1.05)); }
 }
+/** model yüklendiği an: adada kullanılacak uzak kopyaları yardımcı iş parçacıklarında hazırlatır */
+export function early(n) { if (LOW) return; if (n == 'kaya1' || n == 'kaya2') ahead(rockGeo(n).g, [.22, .05]); else if (n == 'dal' || n == 'cakil') for (const b of bit(n)) ahead(b.g, [.32, .07]); }
+/** oyun açıldıktan sonra, boşta: hikâye mekânlarının bitki kopyaları (oranlar world.js finish ile aynı) */
+export function later() { if (LOW) return; const K = foliageKit(), l = [...K.trees.flatMap(t => t.map(p => [p.g, TREE.slice(1)])), ...K.ferns.map(g => [g, [.4, .12]])], next = () => { const q = l.shift(); if (!q) return; ahead(...q); setTimeout(next, 80); }; setTimeout(next, 500); }
 /** hikâye mekânlarında kullanılan ortak nesneler: kaya, sandık, varil, çakıl, dal */
 export function rockKinds(W, dress) {
   const cl = m => dress(m.clone(), true), g1 = n => { const m = part(n); return { geo: m.geometry, mat: cl(m.material) }; };

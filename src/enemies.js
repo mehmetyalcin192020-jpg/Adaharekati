@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rand, clamp, Spring } from './utils.js';
 import { EASE, G, P, R } from './state.js';
-import { scene, camera, LOW } from './scene.js';
+import { scene, camera, LOW, shadowDirty } from './scene.js';
 import { Soldier } from './character.js';
 import { tracer, muzzleFx, muzzleGlow, dustRing, pool, addFx, drip, gush, gore } from './effects.js';
 import { sfx } from './audio.js';
@@ -37,7 +37,7 @@ export function spawn(type, diff, at) {
 function dropHelmet(e, dir, power) {
   const o = e.body.popHelmet(); if (!o) return false; const v = new THREE.Vector3(dir.x * 3.2 + rand(-1, 1), 3.4 + rand(0, 1.4), dir.z * 3.2 + rand(-1, 1)).multiplyScalar(power), r = new THREE.Vector3(rand(-14, 14), rand(-6, 6), rand(-14, 14)); let hits = 0;
   addFx(o, CORPSE + 1.5, (f, dt) => {
-    if (hits > 3) { if (f.life < .9) o.position.y -= dt * .3; return; } v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.rotateX(r.x * dt); o.rotateY(r.y * dt); o.rotateZ(r.z * dt);
+    if (hits > 3) { lie(o, f, dt); return; } v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.rotateX(r.x * dt); o.rotateY(r.y * dt); o.rotateZ(r.z * dt);
     const gy = G.floorY(o.position.x, o.position.z) + .1; if (o.position.y < gy && v.y < 0) { o.position.y = gy; hits++; v.y *= -.42; v.x *= .55; v.z *= .55; r.multiplyScalar(.45); if (hits < 3) sfx.helmDrop(o.position, 1 / hits); }
   }); return true;
 }
@@ -61,8 +61,8 @@ export function reactHit(e, point, dir, part, bone) {
 }
 
 /** Ölüm: gövde bırakılır, mermi darbesi vurulan yerden iter; düşüş her seferinde fizikle hesaplanır */
-/** @param blast patlama gücü (0: mermi), src patlamanın yeri */
-export function die(e, dir, part, blast = 0, src = null) {
+/** @param blast patlama gücü (0: mermi), src patlamanın ya da saçmanın değdiği yer, shot pompalının yakınlık gücü 0..1 */
+export function die(e, dir, part, blast = 0, src = null, shot = 0) {
   e.dead = true; e.sp.kick.set(0); e.sees = false;
   if (blast) dropHelmet(e, dir, 1.6); sfx.death(e.g.position, e.s, part == 'head');
   const inv = -e.g.rotation.y, head = part == 'head', k = 1 / Math.sqrt(e.t.mass), run = e.vel.length() > 2.5;
@@ -70,25 +70,26 @@ export function die(e, dir, part, blast = 0, src = null) {
   const vel = loc(T1.copy(e.vel).multiplyScalar(run ? .9 : .6).add(e.kv)).clone(), imp = loc(T2.set(dir.x, clamp(dir.y, -.3, .3) + (head ? .25 : .1), dir.z).multiplyScalar((head ? 5.2 : 4) * k * rand(.85, 1.25))).clone();
   if (run && !head && Math.random() < .6) vel.multiplyScalar(1.35); // koşarken kapaklanır
   if (blast) { vel.add(loc(T1.set(dir.x * 6.5, 5.2, dir.z * 6.5).multiplyScalar(blast * k))); imp.multiplyScalar(1.2); }
+  if (shot) { vel.add(loc(T1.set(dir.x * 4.6, 1.5 + shot * .9, dir.z * 4.6).multiplyScalar(shot * k))); imp.multiplyScalar(1 + shot * .6); if (head || shot > .7) dropHelmet(e, dir, 1.4); }
   vel.x += rand(-.35, .35); vel.z += rand(-.35, .35); e.body.limp(vel, imp, part, part[0] == 'l' ? 1.6 : rand(-.4, 1)); e.kv.set(0, 0, 0);
   const cols = G.colliders.filter(c => Math.hypot(c.x - e.g.position.x, c.z - e.g.position.z) < c.r + (blast ? 9 : 3.2) * e.s); e.cols = cols.map(c => { const v = loc(T1.set(c.x - e.g.position.x, 0, c.z - e.g.position.z)); return { x: v.x, z: v.z, r: c.r / e.s }; });
   /* silah elden fırlar */
   const w = e.weapon; scene.attach(w);
-  const v = new THREE.Vector3(dir.x * 1.5 + rand(-1.3, 1.3), rand(1.6, 2.8) + blast * 3, dir.z * 1.5 + rand(-1.3, 1.3)), r = new THREE.Vector3(rand(-7, 7), rand(-5, 5), rand(-4, 4)); let hits = 0;
+  const v = new THREE.Vector3(dir.x * 1.5 + rand(-1.3, 1.3), rand(1.6, 2.8) + blast * 3 + shot * 1.4, dir.z * 1.5 + rand(-1.3, 1.3)), r = new THREE.Vector3(rand(-7, 7), rand(-5, 5), rand(-4, 4)); let hits = 0;
   addFx(w, CORPSE + 1.5, (f, dt) => {
-    if (hits > 2) { if (f.life < .9) w.position.y -= dt * .3; return; }
+    if (hits > 2) { lie(w, f, dt); return; }
     v.y -= 11 * dt; w.position.addScaledVector(v, dt); w.rotation.x += r.x * dt; w.rotation.y += r.y * dt; w.rotation.z += r.z * dt;
     const gy = G.floorY(w.position.x, w.position.z); if (w.position.y < gy + .05 && v.y < 0) { w.position.y = gy + .05; hits++; v.y *= -.3; v.x *= .45; v.z *= .45; r.multiplyScalar(.35); if (hits == 1) sfx.fall(w.position); if (hits > 2) { w.rotation.set(0, w.rotation.y, 1.57); w.position.y = gy + .035; } }
   });
-  if (blast) dismember(e, dir, blast, src);
+  if (blast) dismember(e, dir, blast, src); else if (shot > .12) dismember(e, dir, .55 + shot * .6, src, shot, part);
 }
-/** Patlamada uzuv kopması: güce göre 0-3 uzuv, önce patlamaya yakın olanlar */
-function dismember(e, dir, power, src) {
-  const big = e.type == 'boss' || e.type == 'heavy', n = Math.max(0, (power > 1.2 ? 2 + (Math.random() < .5) : power > .9 ? 1 + (Math.random() < .5) : power > .6 ? 1 : +(Math.random() < .3)) - (e.type == 'boss')); e.g.updateMatrixWorld(true);
-  const list = ['L', 'R'].flatMap(k => [['ua', 'fa'], ['th', 'sh']].map(([a, b]) => { const bone = (Math.random() < (big ? .15 : .45) && !(big && a == 'th') ? a : b) + k, at = e.body.b[bone].getWorldPosition(new THREE.Vector3()); return { bone, at, d: (src ? at.distanceTo(src) : 0) + rand(0, 1.1) }; })).sort((a, b) => a.d - b.d).slice(0, n);
-  e.stumps = []; T1.copy(e.g.position); T1.y += e.s; gore(T1, T2.set(dir.x * .6, .5, dir.z * .6), .5 + n * .3);
+/** Uzuv kopması. Patlamada güce göre 0-3 uzuv, önce patlamaya yakın olanlar; yakından pompalıda 1-4 uzuv, önce vurulan */
+function dismember(e, dir, power, src, shot = 0, part = '') {
+  const big = e.type == 'boss' || e.type == 'heavy', n = Math.max(0, (power > 1.2 ? 2 + (Math.random() < .5) : power > .9 ? 1 + (Math.random() < .5) : power > .6 ? 1 : +(Math.random() < .3)) - (e.type == 'boss')), m = shot ? Math.max(1, (shot > .8 ? 2 + (Math.random() * 3 | 0) : shot > .45 ? 1 + (Math.random() * 2 | 0) : 1) - (e.type == 'boss')) : n; e.g.updateMatrixWorld(true);
+  const list = ['L', 'R'].flatMap(k => [['ua', 'fa'], ['th', 'sh']].map(([a, b]) => { const bone = (Math.random() < (big ? .15 : .45) && !(big && a == 'th') ? a : b) + k, at = e.body.b[bone].getWorldPosition(new THREE.Vector3()); return { bone, at, d: (src ? at.distanceTo(src) : 0) + rand(0, shot ? .45 : 1.1) - (part && part[0] == (a == 'ua' ? 'a' : 'l') && part[3] == (k == 'L' ? '1' : '0') ? 2 : 0) }; })).sort((a, b) => a.d - b.d).slice(0, m);
+  e.stumps = []; T1.copy(e.g.position); T1.y += e.s; gore(T1, T2.set(dir.x * .6, .5, dir.z * .6), .5 + m * .3);
   for (const { bone, at } of list) {
-    const { o, stump } = e.body.sever(bone), v = new THREE.Vector3(at.x - (src?.x ?? at.x), 0, at.z - (src?.z ?? at.z)); if (v.lengthSq() < .01) v.copy(dir); v.setY(0).normalize().multiplyScalar(rand(2.5, 5.5) * power); v.x += rand(-1.4, 1.4); v.z += rand(-1.4, 1.4); v.y = rand(4.5, 7.5) * Math.min(1.2, .5 + power * .5);
+    const { o, stump } = e.body.sever(bone), v = shot ? dir.clone() : new THREE.Vector3(at.x - (src?.x ?? at.x), 0, at.z - (src?.z ?? at.z)); if (v.lengthSq() < .01) v.copy(dir); v.setY(0).normalize().multiplyScalar(rand(2.5, 5.5) * power); v.x += rand(-1.4, 1.4); v.z += rand(-1.4, 1.4); v.y = rand(4.5, 7.5) * Math.min(1.2, .5 + power * .5);
     e.stumps.push({ o: stump, t: rand(1.6, 2.4), T: 2.4 }); fling(o, v, e.s);
   }
 }
@@ -96,13 +97,18 @@ function fling(o, v, s) {
   const r = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), ax = o.userData.axis, end = o.userData.end, A = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Quaternion(), rad = .075 * s; let w = rand(8, 15), hits = 0, t = 0;
   addFx(o, CORPSE + 1.5, (f, dt) => {
     t += dt; if (t < 1.8) { end.updateWorldMatrix(true, false); end.getWorldPosition(A); gush(A, B.copy(Y).transformDirection(end.matrixWorld), 1 - t / 1.8); }
-    if (hits > 2) { if (f.life < .9) o.position.y -= dt * .3; else { A.copy(ax).applyQuaternion(o.quaternion); B.copy(A).setY(0).normalize(); o.quaternion.premultiply(q.setFromUnitVectors(A, B).slerp(ID, Math.exp(-dt * 12))); } return; } // yere yatar
+    if (hits > 2) { if (!lie(o, f, dt)) { A.copy(ax).applyQuaternion(o.quaternion); B.copy(A).setY(0).normalize(); o.quaternion.premultiply(q.setFromUnitVectors(A, B).slerp(ID, Math.exp(-dt * 12))); } return; } // yere yatar
     v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.quaternion.premultiply(q.setFromAxisAngle(r, w * dt));
     const gy = G.floorY(o.position.x, o.position.z); if (o.position.y < gy + rad * 1.6 && v.y < 0) { o.position.y = gy + rad * 1.3; hits++; drip(o.position.x, o.position.z, rand(.35, .6)); if (hits == 1) sfx.fall(o.position); if (hits == 3) { o.position.y = gy + rad; pool(o.position.x, o.position.z, rand(.45, .7) * s); } v.y *= -.32; v.x *= .5; v.z *= .5; w *= .45; }
   });
 }
 const ID = new THREE.Quaternion();
-const CORPSE = LOW ? 4.5 : 8; // cesedin yerde kalma süresi (sn)
+/** Ceset, kopan uzuv, silah ve miğfer ölümden 30 sn sonra silinir: son 1,6 saniyede toprağa gömülür */
+const CORPSE = 28.4;
+/** Yere yatıp duran nesnenin gölgesi her karede yeniden çizilmez, durağan gölgeye katılır (golge.js) */
+const wake = o => { if (!o.userData.still) return; o.userData.still = false; shadowDirty(); };
+/** @returns true: silinme zamanı, gömülüyor */
+function lie(o, f, dt) { if (f.life < .9) { wake(o); o.position.y -= dt * .3; return true; } if ((f.lie = (f.lie ?? 0) + dt) > 1) o.userData.still = true; return false; }
 export const gone = e => e.deadT > CORPSE + 1.6;
 function updateDead(e, dt) {
   e.deadT += dt; e.flashT -= dt; e.body.bleed(dt * .8); e.body.flash(e.flashT > 0 ? .05 : 0);
@@ -112,6 +118,7 @@ function updateDead(e, dt) {
     const p = e.body.rag.P.neck.p; T1.copy(p).applyAxisAngle(Y, e.g.rotation.y).multiplyScalar(e.s).add(e.g.position);
     sfx.fall(e.g.position, e.s > 1.1); dustRing(T1.x, T1.z, 14, e.s); pool(T1.x, T1.z, rand(1.3, 1.9) * e.s); e.stumps?.forEach(s => { s.o.updateWorldMatrix(true, false); s.o.getWorldPosition(T1); pool(T1.x, T1.z, rand(.8, 1.2) * e.s); }); if (e.s > 1.1) P.shake = Math.max(P.shake, e.s > 1.5 ? .3 : .1);
   }
+  if (e.deadT > CORPSE) wake(e.g); else if (e.body.rag.still && e.deadT > 4) e.g.userData.still = true;
   if (e.deadT > CORPSE) e.g.position.y -= dt * .4 * e.s;
 }
 

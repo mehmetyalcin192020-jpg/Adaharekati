@@ -8,7 +8,9 @@
 | --- | --- |
 | `src/main.js` | Oyun döngüsü, oyuncu hareketi, dalga akışı |
 | `src/game.js` | Bölümler, ateş etme, hasar, menü |
-| `src/gun.js`, `src/recoil.js` | Silah modeli, duruşlar, şarjör, geri tepme ve saçılma |
+| `src/gun.js`, `src/recoil.js` | İki silahın modeli (AKM, pompalı), duruşlar, şarjör, pompa ve fişek doldurma, silah değiştirme (`V`, dokunmatikte SİLAH), geri tepme ve saçılma. Silah değerleri: `src/state.js` içindeki `GUNS` |
+| `src/menufx.js` | Ana menünün hareketli katmanı: korlar, duman, uzak patlamalar |
+| `ses/` | Ses kayıtları; `node ses/paketle.mjs` hepsini `public/assets/sfx/sesler.json` içinde toplar |
 | `src/enemies.js` | Düşman türleri, hareket, ateş, isabet tepkisi, ölüm |
 | `src/tactics.js` | Düşman taktiği: siper seçme, saklanma, seri atış, yer değiştirme, bombadan kaçma (ada ve hikâye ortak) |
 | `src/bvh.js` | Hızlı ışın: görüş (`blocked`) ve ilk çarpma (`cast`); ağaçlar yüklemede kurulur (`prime`) |
@@ -20,6 +22,7 @@
 | `src/tubes.js` | Patlayan gaz tüpleri: yerleşim, hasar, zincirleme |
 | `src/character.js` | İskeletli asker: hareket klipleri, silah tutuşu, yaralar, miğfer, fizikle düşüş |
 | `src/assets.js` | Model, doku ve hareketlerin yüklenmesi |
+| `src/havuz.js`, `src/isci.js` | Yükleme havuzu: indirme, model açma ve doku çözme yardımcı iş parçacıklarında; kurulamazsa eski yola döner |
 | `src/effects.js`, `src/audio.js`, `src/hud.js` | Parçacık ve izler, sesler, göstergeler |
 | `src/scene.js` | Çizici, ışık, gökyüzü, bulut gölgesi, Performans kipinde otomatik kalite |
 | `src/post.js` | Ortam gölgesi, güneş huzmesi, bloom, AgX renk eğrisi |
@@ -29,7 +32,8 @@
 | `src/places.js`, `src/yer/*.js` | On mekân: ışık, bölgeler ve yerleşim (mekân başına bir dosya) |
 | `src/world.js`, `src/path.js` | Çizgisel mekân motoru: yol eğrisi, koridor, arazi, engeller, lambalar |
 | `src/kit.js`, `src/yan.js` | Yapı parçaları ve siperler (`K.siperler`, `K.torba`, `K.bina`…); yolun yan kesitleri |
-| `src/lod.js` | Uzaktaki nesnelerin sade kopyaları |
+| `src/lod.js`, `src/sade.js` | Uzaktaki nesnelerin sade kopyaları: yapraklar önce düzleştirilir, sonra seyrelir (`ahead`: yüklerken önceden hesaplatır) |
+| `src/uzakmal.js` | Bitkilerin uzaklık basamakları, uzak yaprakların hafif malzemesi, çizim sırası |
 | `src/input.js` | Klavye-fare, dokunmatik ve iPad klavye + trackpad (kilitsiz imleçle bakış) |
 | `src/state.js`, `src/utils.js` | Ortak durum ve yardımcılar |
 
@@ -41,7 +45,7 @@ Düşman davranışı: `src/tactics.js` içindeki `ROLE` (`lo`-`hi`: korumak ist
 
 Bomba sayısı: `src/state.js` içindeki `NADES` (`start`: bölüm başı, `wave`: dalga ödülü, `max`: en çok).
 
-Menü: yapı `index.html`, görünüm `src/style.css`, içerik `src/game.js` (`showMenu`, `menuInfo`, kontrol listeleri). Kapak görselleri `public/assets/ui/kapak0-2.webp`, küçük ekran için `-k` ekli olanlar.
+Menü: yapı `index.html`, görünüm `src/style.css`, içerik `src/game.js` (`showMenu`, `menuInfo`, kontrol listeleri). Kapak görselleri `public/assets/ui/kapak0-2.webp`, küçük ekran için `-k` ekli olanlar. Ana menüdeki asker ayrı katmandır (`asker.webp`); ikisi de `blender/kapak/` ile üretilir (ateş benzetimi `gaz.py`, sahne `kapak.py`, birleştirme `birles.py`). Başlık yazı tipi Black Ops One.
 
 ## İçine girilen binalar
 
@@ -57,7 +61,7 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `palmiye.py`: dört palmiye → `models/palmiye.gltf.json`.
 - `cam.py`: çam ve ladin → `story/cam1`, `story/cam2`.
 - `gelistir.py`: hazır CC0 modelleri yüksek ayrıntılı kaynağından yeniden çıkarır, gölge, kir ve aşınmayı dokuya işler. `KAYNAK` (indirilen kaynaklar) ve `CIKTI` ortam değişkenlerini ister.
-- `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, eldivenli kollar, el bombası. `arac/`: tank ve kamyon. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
+- `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, pompalı (`pompali.py`, `pompaliboya.py`), eldivenli kollar, el bombası. `arac/`: tank ve kamyon. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
 - `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
 - `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
 - `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.

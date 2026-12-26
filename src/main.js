@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import './style.css';
 import { $, clamp, rand, isTouch } from './utils.js';
-import { G, NADES, P } from './state.js';
+import { G, NADES, P, SWAP, fullMags } from './state.js';
 import { renderer, scene, camera, render, adapt, followSun, shadowDirty } from './scene.js';
 import { loadAssets } from './assets.js';
 import { stat as doku } from './doku.js';
+import { stat as havuz } from './havuz.js';
 import { updateSea } from './sea.js';
 import { wind } from './foliage.js';
-import { LEVELS, buildLevel, updateFronds, updateTiers } from './island.js';
+import { LEVELS, buildLevel, updateFronds, updateTiers, early, later } from './island.js';
 import { updateGun, land, loadGun } from './gun.js';
 import { RC, updateRecoil } from './recoil.js';
 import { sfx } from './audio.js';
@@ -19,7 +20,7 @@ import { prepLimbs } from './character.js';
 import { warm } from './isinma.js';
 import { fps } from './fps.js';
 import { reactHit, spawn, updateEnemy, collide, ray, gone, canSee } from './enemies.js';
-import { msg, startWave, startLevel, saveBest, showMenu, menuInfo, shoot } from './game.js';
+import { msg, startWave, startLevel, saveBest, showMenu, menuInfo, shoot, loaded, swapGun } from './game.js';
 import { updateHud } from './hud.js';
 import { closeStory, buildPlace, choose } from './story.js';
 import { updateLook } from './input.js';
@@ -69,7 +70,8 @@ function updatePlayer(dt) {
   } else { P.y = foot + 1.7; P.air = true; }
   if (P.moving && !P.air) { P.bob += sp * 1.7; if (P.bob > stepAt) { stepAt = P.bob + Math.PI; sfx.step(P.sprint); } }
   P.cool -= dt; if (P.fire) shoot();
-  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) P.ammo = 30; }
+  if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) loaded(); }
+  if (P.swap > 0) { const a = P.swap; P.swap -= dt; if (a > SWAP / 2 && P.swap <= SWAP / 2) { P.wp = 1 - P.wp; P.cool = 0; } }
   P.since += dt; if (P.since > 5 && P.hp < 60) P.hp = Math.min(60, P.hp + 8 * dt);
 }
 function updateWave(dt) {
@@ -77,7 +79,7 @@ function updateWave(dt) {
   if (G.breakT > 0) { G.breakT -= dt; if (G.breakT <= 0) startWave(); }
   else if (G.queue.length) { G.spawnT -= dt; if (G.spawnT <= 0 && alive < 6 + G.level * 2) { spawn(G.queue.shift(), G.diff); G.spawnT = Math.max(.5, 1.6 - G.level * .3 - G.wave * .15); } }
   else if (!alive) {
-    if (G.wave < 3) { G.breakT = 4; P.hp = Math.min(100, P.hp + 35); P.ammo = 30; P.reload = 0; P.nades = Math.min(NADES.max, P.nades + NADES.wave); msg(`Dalga temizlendi! +35 can, +${NADES.wave} bomba`, 2.5); sfx.tone(440, 880, .3, .12, 'triangle'); }
+    if (G.wave < 3) { G.breakT = 4; P.hp = Math.min(100, P.hp + 35); P.mags = fullMags(); P.reload = 0; P.rack = false; P.nades = Math.min(NADES.max, P.nades + NADES.wave); msg(`Dalga temizlendi! +35 can, +${NADES.wave} bomba`, 2.5); sfx.tone(440, 880, .3, .12, 'triangle'); }
     else {
       saveBest();
       if (G.level < 2) showMenu('next', 'ADA TEMİZ!', `Sıradaki: ${LEVELS[G.level + 1].name}.`, 'Sonraki bölüm');
@@ -88,7 +90,7 @@ function updateWave(dt) {
 function update(dt) {
   updatePlayer(dt); updateTubes(dt); updateNade(dt); G.story ? G.story.tick(dt) : updateWave(dt); if (G.state != 'play') return;
   G.stop = Math.max(0, G.stop - dt); G.slow = Math.max(0, G.slow - dt); const wdt = G.stop > 0 ? dt * .12 : G.slow > 0 ? dt * .3 : dt; // vuruş anı donması yalnızca düşmanları yavaşlatır
-  G.enemies.forEach(e => updateEnemy(e, wdt));
+  G.enemies.forEach(e => { updateEnemy(e, wdt); if (e.dead) e.deadT += dt - wdt; }); // ceset süresi ağır çekimde uzamaz
   G.enemies = G.enemies.filter(e => { if (gone(e)) { scene.remove(e.g); e.body.dispose(); return false; } return true; });
   G.pickups = G.pickups.filter(p => {
     p.rotation.y += 2 * dt; const y = p.userData.y ?? 0; p.position.y = y + .5 + Math.sin(G.time * 4) * .1;
@@ -122,10 +124,10 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ level: G.level, score: G.score }));
 function boot(d) {
   G.level = d?.level || 0; G.score = d?.score || 0; if (G.state == 'menu') menuInfo(); buildLevel(G.level); camera.position.set(0, 1.7, 0);
-  G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); requestAnimationFrame(frame);
+  G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); later(); requestAnimationFrame(frame);
 }
 menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
-loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy())).then(() => {
+loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
   loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
-window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, canSee, ray, shadowDirty, doku, cast };
+window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, canSee, ray, shadowDirty, doku, havuz, cast };

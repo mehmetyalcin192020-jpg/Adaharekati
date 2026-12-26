@@ -1,7 +1,7 @@
 /* Hikâye bölümü: çizgisel mekânların yüklenmesi, yürütülmesi, havası ve menüsü */
 import * as THREE from 'three';
 import { $, clamp } from './utils.js';
-import { G, NADES, P } from './state.js';
+import { G, NADES, P, fullMags } from './state.js';
 import { scene, camera, renderer, setMood, LOW } from './scene.js';
 import { loadPack } from './assets.js';
 import { setLit } from './effects.js';
@@ -77,12 +77,12 @@ function tubeSpots(W) {
   const out = []; for (let s = 70; s < W.len - 30; s += 110) for (let t = 0; t < 30; t++) { const q = s + W.rr(-20, 20), [a, b] = W.edges(q), g = W.rnd() < .5; if (W.zones[W.zoneAt(q)].noTube) break; const l = g ? a + W.rr(1, 2.2) : b - W.rr(1, 2.2), p = W.path.at(q, l, {}); if (W.col.some(c => Math.abs(c.s - q) < 12 && Math.hypot(c.x - p.x, c.z - p.z) < (c.hx ? Math.hypot(c.hx, c.hz) : c.r) + (b - a < 8 ? 2 : 1.1)) || W.roomAt(q, l, 1, 3)) continue; out.push({ x: p.x, y: W.h(q, l) + W.deck(q, l), z: p.z, s: q }); break; } return out;
 }
 function toStart(s = 2) {
-  const W = G.story.W, [a, b] = W.edges(s), p = W.path.at(s, (a + b) / 2, {}); Object.assign(P, { hp: 100, ammo: 30, reload: 0, yaw: p.a, pitch: 0, vy: 0, air: false, ground: 0, jet: 0, jetUsed: false, taps: 0, tapAt: -9, nades: NADES.max, toss: 0, duck: 0, low: false }); G.story.s = s; G.story.zone = null; W.last = { s, w: s, x: 0, z: 0, yaw: 0 }; P.y = W.ground(p.x, p.z) + 1.7; camera.position.set(p.x, P.y, p.z); camera.rotation.y = P.yaw; W.last = null; W.update(camera.position, P.yaw, true);
+  const W = G.story.W, [a, b] = W.edges(s), p = W.path.at(s, (a + b) / 2, {}); Object.assign(P, { hp: 100, mags: fullMags(), swap: 0, rack: false, reload: 0, yaw: p.a, pitch: 0, vy: 0, air: false, ground: 0, jet: 0, jetUsed: false, taps: 0, tapAt: -9, nades: NADES.max, toss: 0, duck: 0, low: false }); G.story.s = s; G.story.zone = null; W.last = { s, w: s, x: 0, z: 0, yaw: 0 }; P.y = W.ground(p.x, p.z) + 1.7; camera.position.set(p.x, P.y, p.z); camera.rotation.y = P.yaw; W.last = null; W.update(camera.position, P.yaw, true);
 }
 export const restartPlace = () => { clearActors(); toStart(); G.story.squad.reset(); };
 /** yaralanıp düşünce: çevrede düşman yokken geçilen son noktadan sürdür */
 export function revive() {
-  const p = G.story.squad.retry(); if (!p) toStart(); else { const W = G.story.W; Object.assign(P, { y: p.y, yaw: p.yaw, pitch: 0, vy: 0, air: false, jet: 0, jetUsed: false, taps: 0, toss: 0, reload: 0, ammo: 30, low: false }); camera.position.set(p.x, p.y, p.z); G.story.s = p.s; W.last = null; W.path.project(p.x, p.z, p.s, Q); W.last = { s: p.s, w: -99, x: 0, z: 0, yaw: 0 }; W.update(camera.position, P.yaw, true); }
+  const p = G.story.squad.retry(); if (!p) toStart(); else { const W = G.story.W; Object.assign(P, { y: p.y, yaw: p.yaw, pitch: 0, vy: 0, air: false, jet: 0, jetUsed: false, taps: 0, toss: 0, reload: 0, mags: fullMags(), swap: 0, rack: false, low: false }); camera.position.set(p.x, p.y, p.z); G.story.s = p.s; W.last = null; W.path.project(p.x, p.z, p.s, Q); W.last = { s: p.s, w: -99, x: 0, z: 0, yaw: 0 }; W.update(camera.position, P.yaw, true); }
   P.hp = 100; P.nades = Math.max(P.nades, NADES.start);
 }
 

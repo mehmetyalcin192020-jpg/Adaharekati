@@ -6,6 +6,7 @@ import { tex } from './assets.js';
 import { G } from './state.js';
 import { createShadow, info, STAT } from './golge.js';
 import { look } from './gorus.js';
+import { ORDER } from './uzakmal.js';
 import { initTextures } from './doku.js';
 
 /* ---------- çizici ve kalite ---------- */
@@ -81,7 +82,7 @@ export const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU, vertexShader: 'varying vec3 p;void main(){p=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `${SKY}uniform float disc;varying vec3 p;void main(){vec3 d=normalize(p);vec3 c=skyAt(d,1.);float s=max(dot(d,sunD),0.);c+=sunC*disc*(smoothstep(.99965,.9999,s)*14.+pow(s,700.)*1.1+pow(s,40.)*.12);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}`,
 });
-const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), skyMat); dome.frustumCulled = false; dome.renderOrder = -1; dome.onBeforeRender = (r, s, c) => { dome.position.setFromMatrixPosition(c.matrixWorld); dome.updateMatrixWorld(); dome.modelViewMatrix.multiplyMatrices(c.matrixWorldInverse, dome.matrixWorld); };
+const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), skyMat); dome.frustumCulled = false; dome.renderOrder = ORDER.sky; dome.onBeforeRender = (r, s, c) => { dome.position.setFromMatrixPosition(c.matrixWorld); dome.updateMatrixWorld(); dome.modelViewMatrix.multiplyMatrices(c.matrixWorldInverse, dome.matrixWorld); };
 scene.add(dome);
 
 /* gökyüzünden çevre ışığı */

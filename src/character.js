@@ -4,7 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { models, clips, part } from './assets.js';
 import { clamp } from './utils.js';
-import { OFF } from './golge.js';
+import { OFF, STAT } from './golge.js';
 
 /* Kemiklerin dinlenme dönüşü birim, dinlenme duruşu T: sol kol +x, sağ kol -x, bacaklar -y yönüne bakar. */
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, V = (x, y, z) => new V3(x, y, z);
@@ -214,7 +214,7 @@ export class Soldier {
     b.scale.setScalar(1e-4); const w = this.wounds[this.wn]; w.set(L.j.x, L.j.y, L.j.z, r * 1.5); this.soak[this.wn] = r * 2.6; this.wn = (this.wn + 1) % WOUNDS; return { o, stump: st };
   }
   /** kadraj dışındaki asker çizilmez; gölgesi görünen alana düşüyorsa yalnızca gölgesi çizilir */
-  offscreen(off, shade) { if (off != this.off) { this.off = off; for (const o of Object.values(this.mesh)) o.layers.set(off ? OFF : 0); } if (off && shade) for (const o of Object.values(this.mesh)) if (o.visible) o.skeleton.update(); }
+  offscreen(off, shade) { if (off != this.off) { this.off = off; for (const o of Object.values(this.mesh)) { o.layers.set(off ? OFF : 0); o.layers.enable(STAT); } } if (off && shade) for (const o of Object.values(this.mesh)) if (o.visible) o.skeleton.update(); }
   flash(v) { for (const m of this.mats.values()) m.emissive.setRGB(v, v * .55, v * .45); }
   dispose() { for (const m of this.mats.values()) m.dispose(); for (const o of Object.values(this.mesh)) o.skeleton.dispose(); }
 }

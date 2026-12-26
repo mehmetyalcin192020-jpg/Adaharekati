@@ -1,6 +1,6 @@
 /* Ekran göstergeleri */
 import { $ } from './utils.js';
-import { G, P } from './state.js';
+import { G, GUNS, P } from './state.js';
 import { camera } from './scene.js';
 import { spread } from './recoil.js';
 
@@ -16,13 +16,13 @@ export const resetHud = () => { ht = 0; dirs.forEach(d => d.t = 0); };
 
 /* aynı değer yeniden yazılmaz: tarayıcı boşuna yerleşim ve boya hesaplamaz */
 const was = new Map(), put = (el, k, v) => { let m = was.get(el); if (!m) was.set(el, m = {}); if (m[k] !== v) { m[k] = v; if (k == 'textContent' || k == 'className') el[k] = v; else el.style[k] = v; } };
-const [topE, hpE, ammoE, nadeE, crossE, hurtE] = ['top', 'hp', 'ammo', 'nade', 'cross', 'hurt'].map($);
+const [topE, hpE, ammoE, nadeE, crossE, hurtE, gunE] = ['top', 'hp', 'ammo', 'nade', 'cross', 'hurt', 'silah'].map($);
 export function updateHud(dt) {
   const alive = G.enemies.filter(e => !e.dead), boss = alive.find(e => e.type == 'boss');
   if (G.story) { const S = G.story, m = Math.max(0, Math.min(S.W.len, Math.round(S.s))); put(topE, 'textContent', `${S.place.name} · ${m} / ${S.W.len} m · Kalan düşman ${S.squad.left} / ${S.squad.total}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
   else put(topE, 'textContent', `Bölüm ${G.level + 1} · Dalga ${Math.max(G.wave, 1)}/3 · Düşman ${G.queue.length + alive.length} · Skor ${G.score}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : ''));
   put(hpE, 'width', P.hp + '%'); put(hpE, 'background', P.hp < 35 ? '#ff4d3d' : '#5fe07a');
-  put(ammoE, 'textContent', P.reload > 0 ? '…' : P.ammo + ' / ∞'); put(ammoE, 'className', P.ammo <= 6 && P.reload <= 0 ? 'low' : '');
+  put(ammoE, 'textContent', P.reload > 0 && !P.wp ? '…' : `${P.ammo} / ${GUNS[P.wp].mag}`); put(ammoE, 'className', P.ammo <= (P.wp ? 1 : 6) && P.reload <= 0 ? 'low' : ''); put(gunE, 'textContent', GUNS[P.wp].name);
 
   put(nadeE, 'textContent', 'Bomba × ' + P.nades); put(nadeE, 'className', P.nades ? '' : 'none');
 
