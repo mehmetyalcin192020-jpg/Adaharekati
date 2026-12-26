@@ -8,6 +8,7 @@ import { tracer, muzzleFx, muzzleGlow, dustRing, pool, addFx, drip, gush, gore }
 import { sfx } from './audio.js';
 import { hurt } from './game.js';
 import { blocked } from './bvh.js';
+import { ELDE, KILIK } from './donem.js';
 import { ROLE, brain, think } from './tactics.js';
 
 export const TYPES = {
@@ -20,12 +21,12 @@ const OUT = { x: 0, z: 0 }, Y = new THREE.Vector3(0, 1, 0), T1 = new THREE.Vecto
 
 /** @param at hikâyede doğma yeri {x, y, z, s, l}; adada kıyıdan rastgele gelir */
 export function spawn(type, diff, at) {
-  const t = TYPES[type], g = new THREE.Group(), body = new Soldier(type); g.add(body.root); g.userData.body = body; // g: konum ve yön
-  const s = type == 'heavy' ? 1.2 : type == 'boss' ? 1.6 : rand(.97, 1.04); g.scale.setScalar(s);
+  const w = ELDE[KILIK.silah[type]], t = { ...TYPES[type], ...w.t }, g = new THREE.Group(), body = new Soldier(type); g.add(body.root); g.userData.body = body; // g: konum ve yön
+  const s = type == 'heavy' ? at ? 1.09 : 1.2 : type == 'boss' ? at ? 1.12 : 1.6 : rand(.97, 1.04); g.scale.setScalar(s);
   let x = at?.x, z = at?.z, n = 0; if (!at) do { const a = rand(0, 6.283), d = rand(R - 16, R - 4); x = Math.cos(a) * d; z = Math.sin(a) * d; n++; }
   while (n < 40 && (Math.hypot(x - camera.position.x, z - camera.position.z) < 22 || G.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .8)));
   g.position.set(x, at?.y ?? 0, z); g.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z); scene.add(g);
-  const e = { type, t, g, body, parts: body.parts, weapon: body.gun, s, hp: t.hp * (type == 'boss' ? 1 : diff), diff, cool: rand(.8, 2), flinch: 0, flashT: 0, dead: false, deadT: 0, lame: 0, stun: 0, drip: 0, cry: 0, sees: false, seeT: rand(0, .15), aim: 0, pitch: 0,
+  const e = { type, t, ses: w.ses, rol: { ...ROLE[type], ...w.r }, g, body, parts: body.parts, weapon: body.gun, s, hp: t.hp * (type == 'boss' ? 1 : diff), diff, cool: rand(.8, 2), flinch: 0, flashT: 0, dead: false, deadT: 0, lame: 0, stun: 0, drip: 0, cry: 0, sees: false, seeT: rand(0, .15), aim: 0, pitch: 0,
     vel: new THREE.Vector3(), // o anki yürüyüş hızı
     kv: new THREE.Vector3(),  // isabetin ittiği hız
     sp: { x: new Spring(150, 11), z: new Spring(150, 11), y: new Spring(130, 12), hx: new Spring(210, 11), hz: new Spring(210, 11), l0: new Spring(150, 12), l1: new Spring(150, 12), a0: new Spring(130, 9), a1: new Spring(130, 9), kick: new Spring(260, 18) } };
@@ -159,13 +160,13 @@ export function updateEnemy(e, dt) {
   e.body.update({ dt, speed: v / e.s, dirX: v > .1 ? (e.vel.x * cs + e.vel.z * sn) / v : 0, dirZ: v > .1 ? (-e.vel.x * sn + e.vel.z * cs) / v : 1, aim: e.aim, pitch: e.pitch, duck: e.duck, S });
 
   if (e.cool <= 0 && sees && d <= e.reach + .2 && !(e.duck > .3) && e.flinch <= 0 && e.stun <= 0 && e.gun && e.aim > .8 && Math.abs(turn) < .3) {
-    e.cool = ROLE[e.type].gap / (1 + (e.diff - 1) * .2) * rand(.85, 1.3); e.tac.fired++;
+    e.cool = e.rol.gap / (1 + (e.diff - 1) * .2) * rand(.85, 1.3); e.tac.fired++;
     const dmg = e.t.dmg * (1 + (e.diff - 1) * .35);
     g.updateMatrixWorld(true); const from = e.body.muzzle(T2).clone();
     const chance = EASE.aim * clamp((.75 - d / 80) * (P.moving || P.air ? .65 : 1) * (P.low ? .8 : 1) + (e.diff - 1) * .1, .12, .7) * (e.vel.lengthSq() > 1 ? .5 : 1);
     const hit = Math.random() < chance, to = camera.position.clone(); to.y -= .3;
     if (!hit) { to.x += rand(-1.6, 1.6); to.y += rand(-.5, 1); to.z += rand(-1.6, 1.6); sfx.whiz(to); to.addScaledVector(T1.copy(to).sub(from).normalize(), 12); }
-    S.kick.kick(9); tracer(from, hit ? T1.copy(to).lerp(from, Math.min(.5, 1.2 / d)) : to, 0xff6a45, 170, 3.5, .02); muzzleGlow(from, .7 * e.s); muzzleFx(from, T1.copy(to).sub(from).normalize(), 1.6); sfx.enemyShot(g.position);
+    S.kick.kick(9); tracer(from, hit ? T1.copy(to).lerp(from, Math.min(.5, 1.2 / d)) : to, 0xff6a45, 170, 3.5, .02); muzzleGlow(from, .7 * e.s); muzzleFx(from, T1.copy(to).sub(from).normalize(), 1.6); sfx.enemyShot(g.position, e.ses);
     if (hit) hurt(dmg, g.position);
   }
 }

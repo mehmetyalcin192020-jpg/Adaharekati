@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { models, clips, part } from './assets.js';
+import { ELDE, KILIK, onBirak } from './donem.js';
 import { clamp } from './utils.js';
 import { OFF, STAT } from './golge.js';
 
@@ -46,13 +47,13 @@ const REACT = ['head', 'torso', 'back', 'arm0', 'arm1', 'leg0', 'leg1'], CLUTCH 
 
 /** kopabilecek bütün parçaları önceden, menüdeyken birer birer hazırlar: ilk patlamada takılma olmasın */
 export function prepLimbs() {
-  const list = Object.keys(models).filter(t => /^(rusher|gunner|heavy|boss)$/.test(t)).flatMap(t => ['uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'].map(b => [t, b]));
-  const next = () => { const [t, b] = list.shift(), sk = models[t].getObjectByName('govde').skeleton; limb(t, b, sk.boneInverses[sk.bones.findIndex(o => o.name == b)]); if (list.length) setTimeout(next, 30); }; setTimeout(next, 300);
+  const list = [...new Set(Object.values(KILIK.model))].flatMap(t => ['uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'].map(b => [t, b]));
+  const next = () => { const [t, b] = list.shift(); if (!models[t]) return; const sk = models[t].getObjectByName('govde').skeleton; limb(t, b, sk.boneInverses[sk.bones.findIndex(o => o.name == b)]); if (list.length) setTimeout(next, 30); }; setTimeout(next, 300);
 }
 
 export class Soldier {
-  constructor(type) {
-    this.root = clone(models[type]); this.b = {}; this.D = {}; this.pos = {}; this.rest = {}; this.phase = Math.random(); this.move = 0; this.aim = 0; this.legYaw = 0; this.idle = Math.random();
+  constructor(tur) {
+    const type = KILIK.model[tur], el = KILIK.silah[tur]; this.uc = ELDE[el].uc; this.root = clone(models[type]); this.b = {}; this.D = {}; this.pos = {}; this.rest = {}; this.phase = Math.random(); this.move = 0; this.aim = 0; this.legYaw = 0; this.idle = Math.random();
     this.type = type; this.mesh = {}; this.mats = new Map(); this.wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)); this.wn = 0; this.soak = Array(WOUNDS).fill(0); this.last = null; this.lamp = { c: V(), d: new THREE.Vector4(0, 1, 0, 1) };
     this.re = Object.fromEntries(REACT.map(k => [k, { t: 0, w: 0, amp: 1, at: null, s: 1 }])); // vurulan yere göre tepki pozları
     this.root.traverse(o => {
@@ -62,7 +63,7 @@ export class Soldier {
     });
     for (const n of NAMES) { this.D[n] = new Q4(); this.pos[n] = V(); this.rest[n] = this.b[n].position.clone(); }
     this.hip = this.rest.hips.clone(); this.len = { ua: this.rest.faL.length(), fa: this.rest.handL.length() };
-    this.gun = new THREE.Group(); const m = part('akm_k'), o = new THREE.Mesh(m.geometry, m.material); o.castShadow = true; this.gun.add(o); this.root.add(this.gun);
+    this.gun = new THREE.Group(); models[el].traverse(m => { if (!m.isMesh) return; const o = new THREE.Mesh(m.geometry, m.material); o.castShadow = true; this.gun.add(o); }); this.root.add(this.gun);
     this.proxies(type);
   }
   /** görünmez isabet hacimleri, kemiklere bağlı */
@@ -145,7 +146,7 @@ export class Soldier {
   }
   /** hikâyede bulunduğu yerin pişmiş lamba ışığı (c renk, d yön) ve kapalı yer karartması (d.w) */
   light(W, p, s) { const { c, d } = this.lamp, k = W.dim(s); if (W.lampy) { const r = W.light(p.x, p.y + 1, p.z, s), n = Math.hypot(r[3], r[4], r[5]) || 1; c.set(r[0] + .3, r[1] + .33, r[2] + .36); d.set(r[3] / n, r[4] / n, r[5] / n, k); } else d.w = k; }
-  muzzle(out) { return this.gun.localToWorld(out.set(0, .003, -.68)); }
+  muzzle(out) { return this.gun.localToWorld(out.set(...this.uc)); }
 
   /* ---------- düşüş ---------- */
   /** @param vel gövdenin hızı, imp vurulan bölgeye darbe (ikisi de model uzayında), part vurulan bölge */
@@ -194,7 +195,7 @@ export class Soldier {
     m4.copy(sk.boneInverses[i]).invert().multiply(mw.copy(bone.matrixWorld).invert()); const o = va.copy(point).applyMatrix4(m4), d = vb.copy(dir).transformDirection(m4);
     const S = shellCache[this.type] ??= Object.entries(this.mesh).map(([n, m]) => ({ n, a: m.geometry.attributes.position.array })); let best = 1e9, bt = 0, name = 'beden';
     for (const { n, a } of S) { if (n == 'migfer' && !this.mesh.migfer.visible) continue; for (let k = 0; k < a.length; k += 3) { const x = a[k] - o.x, y = a[k + 1] - o.y, z = a[k + 2] - o.z, t = x * d.x + y * d.y + z * d.z; if (t < -.25 || t > .45) continue; const p = Math.sqrt(Math.max(0, x * x + y * y + z * z - t * t)), c = t + p * 7; if (c < best) { best = c; bt = t; name = n == 'migfer' ? n : 'beden'; } } }
-    if (name == 'beden' && best < 1e8) { const w = this.wounds[this.wn]; w.set(o.x + d.x * bt, o.y + d.y * bt, o.z + d.z * bt, .018); this.soak[this.wn] = size; this.wn = (this.wn + 1) % WOUNDS; this.last = [bone.name, V(w.x, w.y, w.z).applyMatrix4(sk.boneInverses[i])]; }
+    if (name == 'migfer' && this.mesh.migfer.userData.kumas) name = 'beden'; if (name == 'beden' && best < 1e8) { const w = this.wounds[this.wn]; w.set(o.x + d.x * bt, o.y + d.y * bt, o.z + d.z * bt, .018); this.soak[this.wn] = size; this.wn = (this.wn + 1) % WOUNDS; this.last = [bone.name, V(w.x, w.y, w.z).applyMatrix4(sk.boneInverses[i])]; }
     return name;
   }
   /** kan kumaşa yavaşça yayılır */
@@ -218,6 +219,7 @@ export class Soldier {
   flash(v) { for (const m of this.mats.values()) m.emissive.setRGB(v, v * .55, v * .45); }
   dispose() { for (const m of this.mats.values()) m.dispose(); for (const o of Object.values(this.mesh)) o.skeleton.dispose(); }
 }
+onBirak(p => { for (const C of [shellCache, helmGeo, helmMat]) for (const k in C) if (k.startsWith(p)) { C[k].dispose?.(); delete C[k]; } for (const k in limbs) if (k.startsWith(p)) { limbs[k].parts.forEach(q => { q.g.dispose(); q.m.dispose(); }); delete limbs[k]; } });
 const helmGeo = {}, helmMat = {}, mw = new THREE.Matrix4();
 const SUB = {}; for (const n of NAMES) SUB[n] = NAMES.filter(c => { for (let p = c; p; p = PAR[p]) if (p == n) return true; });
 /* ---------- kopan uzuvlar ---------- */

@@ -7,7 +7,7 @@ import { scene, camera, renderer } from './scene.js';
 import { part as modelPart } from './assets.js';
 import { LEVELS, buildLevel } from './island.js';
 import { menuFx } from './menufx.js';
-import { gunFired, pumpGun } from './gun.js';
+import { gunFired, pumpGun, takeGuns } from './gun.js';
 import { RC, spread, fireRecoil, resetRecoil } from './recoil.js';
 import { audio, sfx } from './audio.js';
 import { impact, blood, shotBlood, groundBlood, splat, armorSpark, resetEffects } from './effects.js';
@@ -16,12 +16,13 @@ import { cast } from './bvh.js';
 import { warm as prime } from './isinma.js';
 import { hitMarker, damageFrom, scorePop } from './hud.js';
 import { explode, refillTubes } from './tubes.js';
+import { adaKiligi } from './donem.js';
 import { closeStory, restartPlace, storyGo } from './story.js';
 
 export function msg(t,s=2){$('msg').textContent=t;$('msg').style.opacity=1;G.msgT=s;}
 export function clearActors(){G.enemies.forEach(e=>{scene.remove(e.g);e.body.dispose();});G.enemies=[];G.pickups.forEach(p=>scene.remove(p));G.pickups=[];G.nades=[];G.fx.forEach(f=>f.o.removeFromParent());G.fx=[];resetEffects();resetRecoil();}
 export function startLevel(i){
- G.level=i;G.wave=0;cover(Math.min(i+1,2));closeStory();clearActors();buildLevel(i);warm();
+ G.level=i;G.wave=0;cover(Math.min(i+1,2));closeStory();clearActors();adaKiligi();takeGuns();buildLevel(i);warm();
  Object.assign(P,{hp:100,mags:fullMags(),reload:0,swap:0,rack:false,yaw:0,pitch:0,y:1.7,vy:0,air:false,ground:0,jet:0,jetUsed:false,taps:0,tapAt:-9,nades:NADES.start,toss:0,duck:0,low:false});camera.position.set(0,1.7,0);
  G.colliders=G.colliders.filter(c=>Math.hypot(c.x,c.z)>c.r+1);
  G.queue=[];G.slow=G.stop=0;G.breakT=3;prime();msg(`BÖLÜM ${i+1}: ${LEVELS[i].name}`,3);
@@ -77,22 +78,22 @@ function strike(h,quiet){const u=h.object.userData;nrm.copy(h.face.normal).trans
 const alive=()=>{const l=G.enemies.filter(e=>!e.dead);l.forEach(e=>e.g.updateMatrixWorld(true));return l;};
 export function shoot(){
  const g=GUNS[P.wp];
- if(P.wp&&P.reload>0&&P.ammo>0&&!P.rack){P.reload=0;P.cool=Math.max(P.cool,.18);} // fişek doldururken tetiğe basınca doldurma biter
+ if(g.tek&&P.reload>0&&P.ammo>0&&!P.rack){P.reload=0;P.cool=Math.max(P.cool,g.surgu?.5:.18);if(g.surgu)pumpGun(0);} // fişek doldururken tetiğe basınca doldurma biter
  if(P.cool>0||P.reload>0||P.toss>0||P.swap>0)return;
  if(P.ammo<=0){sfx.dry();reload();return;}
- P.ammo--;P.cool=Math.max(P.cool,-.03)+g.gap;P.kick=1;if(P.wp)return blastShot(g);
+ P.ammo--;P.cool=Math.max(P.cool,-.03)+g.gap;P.kick=1;if(g.pellets)return blastShot(g);
  const s=spread();aimDir(rand(0,6.283),s*Math.sqrt(Math.random()));const h=trace(alive());
- sfx.shot(RC.heat,P.ammo);gunFired(end);fireRecoil();suppress(camera.position,dir,h?h.distance:100);
+ sfx.shot(RC.heat,P.ammo,g.ses);gunFired(end);fireRecoil();suppress(camera.position,dir,h?h.distance:100);
  if(h){const e=h.object.userData.enemy;
   if(e){const part=h.object.userData.part,head=part=='head',armor=!head&&(e.type=='heavy'||e.type=='boss');
-   e.hp-=34*(head?2.5:1);const metal=reactHit(e,h.point,dir,part,h.object.parent);G.stop=Math.max(G.stop,.022);
+   e.hp-=g.dmg*(head?2.5:1);if(g.surgu)e.kv.addScaledVector(dir,1.6/Math.sqrt(e.t.mass)).setY(0);const metal=reactHit(e,h.point,dir,part,h.object.parent);G.stop=Math.max(G.stop,.022);
    if(metal||armor)armorSpark(h.point,dir);if(!metal||e.hp<=0){blood(h.point,dir,head);groundBlood(e.g.position.x,e.g.position.z,dir,(head?rand(1.5,2.1):rand(.9,1.4))*(armor?.75:1));}
    if(head)sfx.headshot(metal);else sfx.hit(h.point,armor);
    if(!armor||e.hp<=0)splash(h.point,head?rand(.7,1.1):rand(.35,.7));
    if(e.hp<=0)kill(e,part,dir);buzz(e.hp<=0?22:8);hitMarker(e.hp<=0?'kill':head?'head':'body');}
   else strike(h);
  }
- if(P.ammo==0)reload();
+ if(g.surgu&&P.ammo)pumpGun();if(P.ammo==0)reload();
 }
 /** Pompalı: koni içinde g.pellets saçma; aynı düşmana değenler toplanır, hasar uzaklıkla düşer */
 function blastShot(g){
@@ -114,9 +115,9 @@ function blastShot(g){
   if(dead)kill(e,q.part,dir,0,pt,k);mark=dead?'kill':mark=='kill'?mark:head?'head':mark||'body';}
  if(mark)hitMarker(mark);pumpGun();if(P.ammo==0)reload();
 }
-export function reload(){const g=GUNS[P.wp];if(P.reload>0||P.toss>0||P.swap>0||P.ammo>=g.mag)return;P.rack=P.wp==1&&P.ammo==0;P.reload=g.load+(P.wp?Math.max(0,P.cool):0);}
-/** doldurma süresi doldu: AKM'nin şarjörü birden, pompalının fişekleri tek tek dolar */
-export function loaded(){const g=GUNS[P.wp];if(!P.wp){P.ammo=g.mag;return;}P.ammo++;if(P.ammo<g.mag){P.reload=g.load;return;}P.reload=0;if(P.rack){P.rack=false;P.cool=.5;pumpGun(.08);}}
+export function reload(){const g=GUNS[P.wp];if(P.reload>0||P.toss>0||P.swap>0||P.ammo>=g.mag)return;P.rack=!!g.pellets&&P.ammo==0;P.reload=g.load+(g.tek?Math.max(0,P.cool):0);}
+/** doldurma süresi doldu: şarjör birden, fişekler tek tek ya da tarakla dolar */
+export function loaded(){const g=GUNS[P.wp];if(!g.tek){P.ammo=g.mag;return;}P.ammo=Math.min(g.mag,P.ammo+(g.tarak??1));if(P.ammo<g.mag){P.reload=g.load;return;}P.reload=0;if(g.surgu){P.cool=.5;pumpGun(0);return;}if(P.rack){P.rack=false;P.cool=.5;pumpGun(.08);}}
 /** V: silah değiştir */
 export function swapGun(){if(G.state!='play'||P.swap>0||P.toss>0)return;P.reload=0;P.rack=false;P.swap=SWAP;sfx.swap();}
 
@@ -145,11 +146,11 @@ export function play(){
 }
 export function lock(){try{renderer.domElement.requestPointerLock()?.catch?.(()=>{});}catch(e){}}
 /* kontroller: [tuşlar, ne yaptığı] */
-const TIP='Kırmızı tüpler vurulunca patlar. Kafadan vuruş 2,5 kat hasar verir. Pompalı yakında çok güçlüdür, uzakta zayıflar.',WASD=['W A S D','Yürü'],
+const TIP='Kırmızı tüpler vurulunca patlar. Kafadan vuruş 2,5 kat hasar verir. Pompalı yakında çok güçlüdür, uzakta zayıflar. Hikâyede silahlar döneme göre değişir.',WASD=['W A S D','Yürü'],
  KEYS=[['V','Silah değiştir'],['Shift','Koş'],['Boşluk','Zıpla'],['2 × Boşluk','Jetpack, basılı tut: yavaş in'],['C','Basılı tut: nişan al'],['X','Çömel ya da kalk'],['G','El bombası'],['R','Doldur']],
  HELP_DESK=[WASD,['Sol tık','Ateş'],...KEYS,['Esc','Duraklat']],
  HELP_EDGE=[WASD,['Trackpad','Parmağını gezdir: bak'],['Tıkla','Ateş'],...KEYS,['P','Duraklat']],
- HELP_TOUCH=[['Sol taraf','Sürükle: yürü'],['Sağ taraf','Sürükle: bak'],['ATEŞ','Basılıyken sürükleyip bakabilirsin'],['ZIPLA','Çift dokun: jetpack, basılı tut: yavaş in'],['NİŞAN','Nişan al ya da bırak'],['BOMBA','El bombası at'],['ÇÖMEL','Çömel ya da kalk'],['ŞARJÖR','Doldur'],['SİLAH','AKM ya da pompalı']];
+ HELP_TOUCH=[['Sol taraf','Sürükle: yürü'],['Sağ taraf','Sürükle: bak'],['ATEŞ','Basılıyken sürükleyip bakabilirsin'],['ZIPLA','Çift dokun: jetpack, basılı tut: yavaş in'],['NİŞAN','Nişan al ya da bırak'],['BOMBA','El bombası at'],['ÇÖMEL','Çömel ya da kalk'],['ŞARJÖR','Doldur'],['SİLAH','İki silah arasında geç']];
 function showHelp(rows,tip){$('mHelp').innerHTML=rows.map(([k,t])=>`<div><span>${(k==WASD[0]?k.split(' '):[k]).map(x=>`<kbd>${x}</kbd>`).join('')}</span> ${t}</div>`).join('')+`<p>${tip}</p>`;}
 /** Klavye-fare ve dokunmatik düzen arasında geçiş (yalnızca dokunmatik ekranlı cihazda) */
 export function setDesk(v){

@@ -7,10 +7,20 @@ export const R = 46; // adanın yürünebilir yarıçapı
 export const EASE = { aim: .6, damage: .6 };
 
 /** Silahlar: mag şarjör, gap iki atış arası (sn), load doldurma (pompalıda fişek başına) */
-export const GUNS = [
-  { name: 'AKM', mag: 30, gap: .1, load: 1.4 },
-  { name: 'Pompalı', mag: 6, gap: .82, load: .5, pellets: 9, dmg: 32, near: 7, far: 30, min: .18, limb: 13 }, // dmg: tek saçma, near'e kadar tam, far'da min oranına iner; limb: bu uzaklığa kadar uzuv koparır
-];
+/* tek: mermi teker teker ya da tarakla dolar (tarak: bir seferde kaç), surgu: her atıştan sonra sürgü çekilir; tep: geri tepme ve sac: saçılma çarpanı; ses: audio.js tınısı */
+export const SILAH = {
+  akm: { name: 'AKM', mag: 30, gap: .1, load: 1.4, dmg: 34 },
+  pompali: { name: 'Pompalı', mag: 6, gap: .82, load: .5, tek: 1, pellets: 9, dmg: 32, near: 7, far: 30, min: .18, limb: 13 }, // dmg: tek saçma, near'e kadar tam, far'da min oranına iner; limb: bu uzaklığa kadar uzuv koparır
+  thompson: { name: 'Thompson M1A1', mag: 30, gap: .088, load: 1.45, dmg: 33, tep: .9, ses: 'kalin' },
+  sten: { name: 'Sten Mk II', mag: 32, gap: .108, load: 1.5, dmg: 34, tep: .72, ses: 'ince' },
+  ppsh: { name: 'PPŞ-41', mag: 71, gap: .067, load: 2, dmg: 24, tep: .62, sac: 1.15, ses: 'ince' },
+  m1897: { name: 'M1897 siper tüfeği', mag: 6, gap: .82, load: .5, tek: 1, pellets: 9, dmg: 32, near: 7, far: 30, min: .18, limb: 13 },
+  enfield: { name: 'Lee-Enfield No. 4', mag: 10, gap: 1.02, load: .95, tek: 1, tarak: 5, surgu: 1, dmg: 150, ses: 'tufek' },
+  mosin: { name: 'Mosin-Nagant 91/30', mag: 5, gap: 1.12, load: 1, tek: 1, tarak: 5, surgu: 1, dmg: 175, ses: 'tufek' },
+}; for (const k in SILAH) SILAH[k].ad = k;
+export const GUNS = [SILAH.akm, SILAH.pompali];
+/** oyuncunun iki silahını değiştirir */
+export const arm = (a, b) => { GUNS[0] = SILAH[a]; GUNS[1] = SILAH[b]; };
 export const SWAP = .6; // silah değiştirme süresi
 export const fullMags = () => GUNS.map(g => g.mag);
 

@@ -4,10 +4,12 @@ import { G, P } from './state.js';
 import { scene, camera, render, followSun, shadowDirty, renderer } from './scene.js';
 import { updateTiers } from './island.js';
 import { Soldier } from './character.js';
+import { KILIK } from './donem.js';
 
-const kept = []; let old;
+const kept = []; let old, ad;
 /** kept: malzemeler atılmasın ki derlenen gölgelendirici bellekte kalsın */
 function actors() {
+  if (ad != KILIK.ad) { ad = KILIK.ad; for (const { b } of kept) b.dispose(); kept.length = 0; }
   if (!kept.length) ['rusher', 'gunner', 'heavy', 'boss'].forEach((t, i) => { const b = new Soldier(t), l = b.sever('faL').o; kept.push({ b, l, i }); });
   return kept;
 }

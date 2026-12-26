@@ -68,8 +68,12 @@ const click = (to, f, vol, delay = 0) => { hiss(to, { dur: .035, type: 'bandpass
 const def = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, (...a) => { if (ac && ac.state == 'running') f(...a); }]));
 export const sfx = def({
   /** Kendi tüfeğin, katman katman: çatırtı + örnek kayıt + göğse vuran bas + açık alanda uzayan kuyruk. @param left kalan mermi */
-  shot(heat = 0, left = 30) {
-    const g = at(null, 1, .28 + heat * .12), k = rand(.96, 1.04); hiss(g, { dur: .016, type: 'highpass', f0: 4200 * k, f1: 2400, vol: .34 });
+  shot(heat = 0, left = 30, ses = '') {
+    if (ses == 'tufek') { // sürgülü tüfek: tek, sert ve uzun yankılı
+      const g = at(null, 1.1, .48), k = rand(.97, 1.03); hiss(g, { dur: .018, type: 'highpass', f0: 5200 * k, f1: 2600, vol: .55 }); play('shot', g, 1, .78 * k); play('boom', g, .22, 2.3 * k); osc(g, { f0: 160 * k, f1: 30, dur: .22, vol: .95 }); hiss(g, { dur: .85, f0: 1900, f1: 110, vol: .24, delay: .035 });
+      for (const [d, pan, v] of [[.24, -.8, .13], [.43, .8, .09]]) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(g); hiss(p, { dur: .45, f0: 900, f1: 110, vol: v, delay: d * k, attack: .02 }); } return;
+    }
+    const g = at(null, ses == 'ince' ? .85 : 1, .28 + heat * .12), k = rand(.96, 1.04) * (ses == 'ince' ? 1.22 : ses == 'kalin' ? .86 : 1); hiss(g, { dur: .016, type: 'highpass', f0: 4200 * k, f1: 2400, vol: .34 });
     if (!play('shot', g, .82, k)) { hiss(g, { dur: .11, f0: 7500 * k, f1: 350, vol: .75 }); hiss(g, { dur: .3, type: 'bandpass', f0: 900, f1: 160, q: .5, vol: .4, delay: .012 }); }
     osc(g, { f0: 148 * k, f1: 36, dur: .16, vol: .72 }); osc(g, { f0: 74, f1: 30, dur: .24, vol: .3, delay: .012 });
     hiss(g, { dur: .5, f0: 1500, f1: 130, vol: .13, delay: .035 });
@@ -87,9 +91,9 @@ export const sfx = def({
   shellIn() { const g = at(null, 1, .06); hiss(g, { dur: .06, type: 'bandpass', f0: 900, f1: 1500, q: 1.4, vol: .22 }); click(g, 1750 * rand(.94, 1.06), .6, .05); osc(g, { f0: 260, f1: 150, dur: .05, vol: .22, delay: .05 }); },
   hull(pos) { const g = at(pos, .6, .05); for (let i = 0; i < 3; i++) { osc(g, { f0: rand(620, 820), f1: 430, dur: .05, vol: .16 / (i + 1), type: 'triangle', delay: i * rand(.07, .11) }); hiss(g, { dur: .02, type: 'bandpass', f0: 2400, f1: 1500, q: 2, vol: .16 / (i + 1), delay: i * .09 }); } },
   swap() { const g = at(null, .8, .06); hiss(g, { dur: .16, type: 'bandpass', f0: 500, f1: 1300, q: .8, vol: .3, attack: .04 }); click(g, 1500, .3, .16); hiss(g, { dur: .14, type: 'bandpass', f0: 1200, f1: 600, q: .8, vol: .26, delay: .3, attack: .03 }); click(g, 2100, .4, .46); },
-  enemyShot(pos) {
-    const g = at(pos, .9, .4);
-    if (play('shot', g, .8, rand(.8, .9))) return; // daha kalın: kendi silahından ayırt edilsin
+  enemyShot(pos, ses) {
+    const g = at(pos, ses == 'tufek' ? 1.1 : ses == 'tabanca' ? .75 : .9, ses == 'tufek' ? .55 : .4), k = { tufek: .68, tabanca: 1.18, makineli: .92 }[ses] ?? .85; if (ses == 'tufek') osc(g, { f0: 130, f1: 34, dur: .2, vol: .6 });
+    if (play('shot', g, .8, k * rand(.95, 1.05))) return; // daha kalın: kendi silahından ayırt edilsin
     hiss(g, { dur: .16, f0: 3800 * rand(.85, 1.1), f1: 220, vol: .8 }); osc(g, { f0: 140, f1: 45, dur: .13, vol: .5 });
   },
   whiz(pos) { const g = at(pos, .55, .1); hiss(g, { dur: .16, type: 'bandpass', f0: rand(3800, 5200), f1: 1300, q: 7, vol: .9, attack: .03 }); },

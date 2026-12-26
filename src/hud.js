@@ -22,7 +22,7 @@ export function updateHud(dt) {
   if (G.story) { const S = G.story, m = Math.max(0, Math.min(S.W.len, Math.round(S.s))); put(topE, 'textContent', `${S.place.name} · ${m} / ${S.W.len} m · Kalan düşman ${S.squad.left} / ${S.squad.total}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
   else put(topE, 'textContent', `Bölüm ${G.level + 1} · Dalga ${Math.max(G.wave, 1)}/3 · Düşman ${G.queue.length + alive.length} · Skor ${G.score}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : ''));
   put(hpE, 'width', P.hp + '%'); put(hpE, 'background', P.hp < 35 ? '#ff4d3d' : '#5fe07a');
-  put(ammoE, 'textContent', P.reload > 0 && !P.wp ? '…' : `${P.ammo} / ${GUNS[P.wp].mag}`); put(ammoE, 'className', P.ammo <= (P.wp ? 1 : 6) && P.reload <= 0 ? 'low' : ''); put(gunE, 'textContent', GUNS[P.wp].name);
+  put(ammoE, 'textContent', P.reload > 0 && !GUNS[P.wp].tek ? '…' : `${P.ammo} / ${GUNS[P.wp].mag}`); put(ammoE, 'className', P.ammo <= (GUNS[P.wp].tek ? 1 : 6) && P.reload <= 0 ? 'low' : ''); put(gunE, 'textContent', GUNS[P.wp].name);
 
   put(nadeE, 'textContent', 'Bomba × ' + P.nades); put(nadeE, 'className', P.nades ? '' : 'none');
 

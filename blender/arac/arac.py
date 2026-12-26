@@ -1,5 +1,5 @@
 # Araç modelleme takımı: parçalar gerçek ölçüde kurulur, tek atlasa dizilir, boya/pas/çamur konuma göre işlenir
-import sys,os,time;import os;S=os.environ.get('CALISMA','.')+'/';sys.path.insert(0,S+'as');from ortak import *
+import sys,os,time;S=os.environ.get('CALISMA','.')+'/';sys.path.insert(0,S+'as');from ortak import *
 from scipy.ndimage import gaussian_filter as gf
 sys.path.insert(1,S+'tools');import gltf;gltf.OUT=os.environ.get('CIKTI',S+'ar/cik/');t0=time.time();say=lambda *a:print(*a,round(time.time()-t0),'sn',flush=True)
 L=[];bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -107,7 +107,7 @@ def pisir(ad,R=4096,boya=(.075,.088,.042),dekal=(),camur=.55,orm=2048,yer=None,t
         if mt in('boya','boya2','beyaz','demir'):
             c0=dict(boya=boya,boya2=np.array(boya)*.72,beyaz=(.55,.53,.47),demir=(.055,.055,.052))[mt];c=np.array(c0)*(.78+.30*k1+.22*k2)[:,None]*(.93+.14*k4)[:,None];gn=ss(.45,.8,k1*.6+ust*.4);c=c*(1-.22*gn[:,None])+np.array([.16,.16,.115])*.22*gn[:,None];ro=.60+.20*k2+.06*k4;h+=.0006*(k3-.5)+.00015*k4
             for dc_ in dekal:
-                M=dc_['im'];o__=np.array(dc_['c']);uu=(pos-o__)@np.array(dc_['u'])/dc_['b'];vv=(pos-o__)@np.array([0,-1,0])/dc_['b'];ok=(np.abs(uu)<1)&(np.abs(vv)<.5)&(nr@np.array(dc_['n'])>.5);mm=np.zeros(len(pos));H_,W_=M.shape;mm[ok]=M[((vv[ok]+.5)*(H_-1)).astype(int),((uu[ok]+1)/2*(W_-1)).astype(int)];mm*=ss(.62,.45,k3*.6+k2*.4)*.85;c=c*(1-mm[:,None])+np.array(dc_.get('r',(.50,.48,.42)))*(.8+.3*k2)[:,None]*mm[:,None]
+                M=dc_['im'];o__=np.array(dc_['c']);uu=(pos-o__)@np.array(dc_['u'])/dc_['b'];vv=(pos-o__)@np.array([0,-1,0])/dc_['b'];ok=(np.abs(uu)<1)&(np.abs(vv)<.5)&(nr@np.array(dc_['n'])>.5)&(np.abs((pos-o__)@np.array(dc_['n']))<max(.5,dc_['b']*.5));mm=np.zeros(len(pos));H_,W_=M.shape;mm[ok]=M[((vv[ok]+.5)*(H_-1)).astype(int),((uu[ok]+1)/2*(W_-1)).astype(int)];mm*=ss(.62,.45,k3*.6+k2*.4)*.85;c=c*(1-mm[:,None])+np.array(dc_.get('r',(.50,.48,.42)))*(.8+.3*k2)[:,None]*mm[:,None]
             pas=np.maximum(te*ss(.36,.56,k2)*.95,ss(.615,.67,.45*k1+.35*k2+.20*k3+.05*cuk+.03*ust));ic=ss(.70,.78,.45*k1+.35*k2+.20*k3+.05*cuk)
             c=c*(1-pas[:,None])+pasr*pas[:,None];ce=te*ss(.60,.72,k2)*(1-ic);c=c*(1-ce[:,None])+np.array([.24,.225,.205])*(.7+.6*k3)[:,None]*ce[:,None];met=ce*.85;ro=ro+(.92-ro)*pas*.8;ro=ro-(ro-.38)*ce;h-=pas*.0011*(.6+.8*k3)
             ak=ss(.56,.74,su)*(1-ust)*ss(.1,.6,k1);c=c*(1-.30*ak[:,None])+pasr*(.16*ak)[:,None];c=c*(1-.18*ciz[:,None])+np.array([.2,.2,.17])*(.18*ciz)[:,None]
@@ -123,6 +123,13 @@ def pisir(ad,R=4096,boya=(.075,.088,.042),dekal=(),camur=.55,orm=2048,yer=None,t
         elif mt=='fener':c=np.array([.62,.60,.54])*(.85+.2*k2)[:,None];ro=.12+.1*k3
         elif mt=='kirmizi':c=np.array([.28,.018,.012])*(.8+.4*k2)[:,None];ro=.22+.1*k3
         elif mt=='deri':c=np.array([.060,.036,.020])*(.7+.6*k2)[:,None];ro=.58+.2*k3;h+=.001*k3
+        elif mt[0]=='#': # '#r,g,b,pürüz': düz boya, kenarı aşınık
+            q_=[float(v) for v in mt[1:].split(',')];c=np.array(q_[:3])*(.76+.30*k1+.24*k2)[:,None]*(.94+.12*k4)[:,None];ro=(q_[3] if len(q_)>3 else .62)+.14*k2+.05*k4;as_=te*ss(.45,.65,k2);c=c*(1-as_[:,None])+np.array([.20,.19,.17])*(.6+.6*k3)[:,None]*as_[:,None];ak=ss(.54,.76,su)*(1-ust)*.4;c=c*(1-ak[:,None]);h+=.0005*(k3-.5)
+            for dc_ in dekal:
+                M=dc_['im'];o__=np.array(dc_['c']);uu=(pos-o__)@np.array(dc_['u'])/dc_['b'];vv=(pos-o__)@np.array(dc_.get('v',[0,-1,0]))/dc_['b'];H_,W_=M.shape;ok=(np.abs(uu)<1)&(np.abs(vv)<H_/W_)&(nr@np.array(dc_['n'])>.5)&(np.abs((pos-o__)@np.array(dc_['n']))<max(.5,dc_['b']*.5));mm=np.zeros(len(pos));mm[ok]=M[((vv[ok]*W_/H_+1)/2*(H_-1)).astype(int),((uu[ok]+1)/2*(W_-1)).astype(int)];mm*=ss(.70,.50,k3*.6+k2*.4)*.92;c=c*(1-mm[:,None])+np.array(dc_.get('r',(.62,.60,.54)))*(.8+.3*k2)[:,None]*mm[:,None]
+        elif mt[0]=='~': # '~r,g,b': sıva, taş, kireç; yağmur izi ve yosun
+            q_=[float(v) for v in mt[1:].split(',')];lk=ss(.42,.72,.6*k1+.4*k2);c=np.array(q_[:3])*(.70+.42*k1+.22*k2)[:,None]*(.9+.2*k4)[:,None];ak=ss(.45,.72,su)*(1-.7*ust);c=c*(1-.55*ak[:,None]);dk_=ss(.60,.74,.5*k2+.5*k3);c=c*(1-dk_[:,None]*.6)+np.array([.17,.105,.07])*(.6+.7*k3)[:,None]*dk_[:,None]*.6;ys=ss(.55,.8,k1*.5+k2*.3+ust*.35)*(q_[3] if len(q_)>3 else .5);c=c*(1-ys[:,None]*.6)+np.array([.055,.075,.032])*(.6+.8*k3)[:,None]*ys[:,None]*.6;ro=.86+.1*k3;h+=.006*(k2-.5)+.003*(k3-.5)-.003*dk_+.0006*k4
+        elif mt=='altin':c=np.array([.62,.36,.075])*(.55+.5*k2+.25*k1)[:,None];s_=ss(.52,.66,.5*k2+.5*k3);c=c*(1-s_[:,None]*.7)+np.array([.20,.075,.04])*s_[:,None]*.7;met=.55*(1-s_);ro=.42+.35*s_
         else:c=np.full((len(pos),3),.008,'f4');ro=.9*np.ones(len(pos),'f4')
         # çamur ve toz: alta doğru yoğunlaşır
         yk=np.clip(1-y/((yer or Y1)*.46),0,1);cm=ss(.50,.66,yk*camur*1.15+.42*k2+.22*k1+.10*cuk-.06*te) if mt!='cam' else ss(.7,.9,k1)*.3;tz=np.clip(ust*.42*ss(.3,.75,k1)+cuk*.40*ss(.2,.7,k2)+yk*.30,0,.75)*(mt not in('cam','fener','bez'));T_=np.array(toz)

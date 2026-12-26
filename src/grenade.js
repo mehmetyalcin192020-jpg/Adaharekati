@@ -2,7 +2,7 @@
 import { cast } from './bvh.js';
 import * as THREE from 'three';
 import { rand } from './utils.js';
-import { G, P } from './state.js';
+import { G, GUNS, P } from './state.js';
 import { camera } from './scene.js';
 import { part } from './assets.js';
 import { sfx } from './audio.js';
@@ -15,7 +15,7 @@ const FUSE = 2.1, RAD = 7, S = 1.25, HARD = o => !o.userData.crown && o.userData
 /** bomba ağı; pin: pimi ve halkası üstünde mi */
 export function nadeMesh(pin = true) { const g = new THREE.Group(); for (const n of pin ? ['bomba', 'pim'] : ['bomba']) { const m = part('bomba', n), o = new THREE.Mesh(m.geometry, m.material); o.name = n; g.add(o); } return g; }
 export function throwNade() {
-  if (G.state != 'play' || P.toss > 0 || P.swap > 0 || (P.reload > 0 && !P.wp)) return; P.reload = 0; P.rack = false; if (P.nades <= 0) { sfx.dry(); return; }
+  if (G.state != 'play' || P.toss > 0 || P.swap > 0 || (P.reload > 0 && !GUNS[P.wp].tek)) return; P.reload = 0; P.rack = false; if (P.nades <= 0) { sfx.dry(); return; }
   P.nades--; P.toss = TOSS;
 }
 function launch() {

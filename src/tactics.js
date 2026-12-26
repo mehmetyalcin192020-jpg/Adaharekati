@@ -55,7 +55,7 @@ const los = (o, h) => canSee(A.set(o.x, o.y + h, o.z), B.copy(camera.position));
 
 /** Siper arar. @param need oyuncuyu görebileceği bir yer şart mı @param danger kaçılacak nokta {x, z} */
 function pick(e, need, danger) {
-  const n = nav(), T = e.tac, r = ROLE[e.type], D = n.D, M = n.M, s = e.s, start = n.cellOf(e), pc = n.player(); if (start < 0 || pc < 0) return false;
+  const n = nav(), T = e.tac, r = e.rol, D = n.D, M = n.M, s = e.s, start = n.cellOf(e), pc = n.player(); if (start < 0 || pc < 0) return false;
   const pa = pc / M | 0, pk = pc % M, sa = start / M | 0, sk = start % M, now = Math.hypot(sa - pa, sk - pk) * D, hunt = G.story?.squad.hunt, lo = hunt ? 7 : T.lo, hi = hunt ? 16 : T.hi, gate = Math.min(9, now - 1.2) / D, top = n.top;
   const c = bfs(n, start, (now > hi + 14 ? 44 : 30) / D, (a, k) => Math.hypot(a - pa, k - pk) < gate);
   const mates = G.enemies.filter(o => o != e && !o.dead).map(o => { const j = o.tac.post?.h ?? n.cellOf(o), a = j / M | 0, k = j % M; return { a, k, w: Math.atan2(k - pk, a - pa) }; }), tubes = G.solids.filter(o => o.userData.tube).map(o => o.userData.tube).filter(t => Math.hypot(t.x - e.g.position.x, t.z - e.g.position.z) < 36);
@@ -83,17 +83,17 @@ function pick(e, need, danger) {
 /* ---------- davranış ---------- */
 /** @param sight mekânda görüş uzaklığı (sis) */
 export function brain(e, sight = 48) {
-  const r = ROLE[e.type]; e.reach = Math.min(sight, r.hi + 12); e.duck = 0; e.gun = false;
+  const r = e.rol; e.reach = Math.min(sight, r.hi + 12); e.duck = 0; e.gun = false;
   e.tac = { mode: 'pick', t: 0, wait: rand(0, .5), hi: Math.min(r.hi, sight - 8), lo: Math.min(r.lo, sight - 20), post: null, path: null, i: 0, bad: [], peeks: irand(r.peeks), fired: 0, burst: 0, seen: 0, sup: 0, exp: 0, cd: 0, chk: rand(0, .3), age: 0, stuck: 0, px: 0, pz: 0, side: Math.random() < .5 ? -1 : 1, nade: 0, patience: rand(6, 11) };
 }
 const set = (e, mode, t = 0) => { const T = e.tac; T.mode = mode; T.t = t; T.age = 0; T.exp = 0; };
-function leave(e) { const T = e.tac, n = nav(); if (T.post) { T.bad.push([T.post.h / n.M | 0, T.post.h % n.M]); if (T.bad.length > 3) T.bad.shift(); } T.post = null; T.peeks = irand(ROLE[e.type].peeks); T.cd = rand(2.5, 4.5); set(e, 'pick'); }
+function leave(e) { const T = e.tac, n = nav(); if (T.post) { T.bad.push([T.post.h / n.M | 0, T.post.h % n.M]); if (T.bad.length > 3) T.bad.shift(); } T.post = null; T.peeks = irand(e.rol.peeks); T.cd = rand(2.5, 4.5); set(e, 'pick'); }
 /** (x, z)'ye yürü; vardıysa true */
 function walk(e, x, z, k, out, near = .22) { const dx = x - e.g.position.x, dz = z - e.g.position.z, d = Math.hypot(dx, dz); if (d < near) return true; out.x = dx / d * k; out.z = dz / d * k; return false; }
 
 /** Her karede bir kez: yürüyüşü out'a, çömelmeyi e.duck'a, ateş iznini e.gun'a yazar */
 export function think(e, dt, dx, dz, d, sees, out) {
-  const T = e.tac, r = ROLE[e.type]; out.x = out.z = 0; e.gun = false; e.run = false; T.t -= dt; T.wait -= dt; T.cd -= dt; T.sup -= dt; T.age += dt; T.seen = sees ? 0 : T.seen + dt; let low = false;
+  const T = e.tac, r = e.rol; out.x = out.z = 0; e.gun = false; e.run = false; T.t -= dt; T.wait -= dt; T.cd -= dt; T.sup -= dt; T.age += dt; T.seen = sees ? 0 : T.seen + dt; let low = false;
   /* yakına düşen el bombası: siperi bırakıp kaç */
   if (G.nades?.length && T.mode != 'flee' && (T.chk2 = (T.chk2 ?? 0) - dt) < 0) { T.chk2 = .25; const b = G.nades.find(o => Math.hypot(o.position.x - e.g.position.x, o.position.z - e.g.position.z) < 6.5); if (b && !T.nade) T.nade = Math.random() < .8 ? .3 : -1; else if (T.nade > 0 && (T.nade -= .25) <= 0) { T.nade = -1; if (b && pick(e, false, b.position)) set(e, 'flee'); } } else if (!G.nades?.length) T.nade = 0;
   const live = G.enemies.filter(o => !o.dead), up = live.filter(o => o != e && (o.tac.mode == 'peek' || o.tac.mode == 'out')).length, moving = live.filter(o => o != e && o.tac.mode == 'go').length;

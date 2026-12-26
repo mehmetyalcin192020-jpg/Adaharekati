@@ -213,6 +213,8 @@ export class World {
   pos(s, l, dy = 0) { const p = this.path.at(s, l); return new V3(p.x, this.h(s, l) + dy, p.z); }
   /** zeminden yüksek yürüme yüzeyi (peron, köprü): üstüne konan nesneler onun yüksekliğinde durur */
   deck(s, l) { const f = this.rooms.length && this.roomAt(s, l) ? .05 : 0; for (const d of this.decks) if (s >= d.s0 && s <= d.s1 && l >= d.l0 && l <= d.l1) return (d.abs != null ? d.abs - this.h(s, l) : d.h) + f; return f; }
+  /** o noktada ayağın basacağı yükseklik */
+  floor2(s, l) { return this.h(s, l) + this.deck(s, l); }
   frame(s, l, o = {}) { const p = this.path.at(s, l), y = o.abs ?? this.h(s, l) + (this.dk = this.deck(s, l)) + (o.y ?? 0); if (o.abs != null) this.dk = 0; return mtx(p.x, y, p.z, p.a + (o.ry ?? 0), o.sc ?? 1, o.rx, o.rz); }
 
   mat(n, o = {}) {
@@ -401,7 +403,7 @@ export class World {
     }
   };
   dispose() {
-    scene.remove(this.group); this.group.traverse(o => o.geometry?.dispose()); for (const { m } of this.chunks) m.geometry.dispose(); for (const k of this.kinds.values()) for (const m of [...k.meshes ?? [], ...k.shade?.flat() ?? []]) { m.geometry.dispose(); m.dispose(); if (!k.keep) m.material.userData.shared || m.material.dispose(); }
+    this.yazi?.dispose(); this.yaziMat?.dispose(); scene.remove(this.group); this.group.traverse(o => o.geometry?.dispose()); for (const { m } of this.chunks) m.geometry.dispose(); for (const k of this.kinds.values()) for (const m of [...k.meshes ?? [], ...k.shade?.flat() ?? []]) { m.geometry.dispose(); m.dispose(); if (!k.keep) m.material.userData.shared || m.material.dispose(); }
     this.gmat?.dispose(); for (const m of this.mats.values()) m.dispose(); this.halos?.geometry.dispose(); this.sol = []; this.col = [];
   }
 }

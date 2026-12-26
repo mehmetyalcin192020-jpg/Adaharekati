@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LOW, MAXTEX } from './utils.js';
 import { send, same } from './doku.js';
 import { ahead, settled } from './lod.js';
-import { probe, texture, model, maps } from './havuz.js';
+import { boya, probe, texture, model, maps } from './havuz.js';
 
 const MODELS = ['akm', 'pompali', 'akm_k', 'eller', 'rusher', 'gunner', 'heavy', 'boss', 'kaya1', 'kaya2', 'kulube', 'sandik1', 'sandik2', 'varil', 'egrelti', 'tup', 'cakil', 'dal', 'kutuk', 'agac', 'bitki', 'cali', 'kiyi', 'bomba', 'palmiye', ...(LOW ? [] : ['cimen'])];
 const TEX = { gok0: 1, gok1: 1, gok2: 1, kum_renk: 1, kum_normal: 0, cim_renk: 1, cim_normal: 0, orman_renk: 1, orman_normal: 0, kabuk_renk: 1, kabuk_normal: 0, yaprak: 1, yaprak_normal: 0, kuru_yaprak: 1, ot: 1, dalga_normal: 0, kopuk: 0 };
@@ -29,7 +29,7 @@ const load = (T, a) => { for (const [t, k] of T) { fit(t).anisotropy = a; send(t
 /** uzak kopyalar doku yüklenirken yardımcı iş parçacıklarında hazırlanır. rule: üçgen sayısı -> oranlar (island.js Tier, world.js finish ile aynı) */
 const far = (s, rule) => { if (LOW) return; s.traverse(o => { const T = o.isMesh && !o.isSkinnedMesh && o.geometry.index ? o.geometry.index.count / 3 : 0; if (T * 3 > 2000) ahead(o.geometry, /^ot\d/.test(o.name) ? GRASS.slice(1) : rule(T, s)); }); };
 /** uzak kopyası gerçekten kullanılan türler; listede olmayan gerekirse kurulumda hesaplanır */
-const ISLE = /^(kulube|cimen|kiyi|sandik|varil|agac|egrelti|bitki|cali)/, ROAD = /^(torba|olu_cam|kutuk2|heykel|lamba2?|yikik1|bariyer2?|lastik|vagon1|makara|bidon|pano|araba2|kaktus|kumtasi|kulube2|cam[12]|metro)$/;
+const ISLE = /^(kulube|cimen|kiyi|sandik|varil|agac|egrelti|bitki|cali)/, ROAD = /^(torba|olu_cam|kutuk2|lamba2?|yikik1|lastik|vagon1|makara|bidon|araba2|kulube2|cam[12]|metro)$/;
 const ADA = T => T > 5000 ? [.22, .05] : [.32, .07], sum = s => { let n = 0; s.traverse(o => { if (o.isMesh) n += (o.geometry.index?.count ?? 0) / 3; }); return n; }, YOL = (T, s) => { const t = sum(s); return t > 40000 ? TREE.slice(1) : t > 8000 ? [.22, .05] : [.4, .12]; };
 /** zemin karışımında ham x ve y ile okunan kabartmalar */
 const HAM = /^(kum|cim|orman)_normal$/;
@@ -62,9 +62,9 @@ export async function loadPack(names, texs, onProgress, anisotropy = 4) {
   let done = 0; const list = [...want].filter(n => !pack.has(n)), tick = () => onProgress?.(++done / list.length); if (!list.length) onProgress?.(1);
   await Promise.all(list.map(async n => {
     if (texs.includes(n)) { await texture(SDIR + n + '.webp', t => { fit(t); if (!/_(normal|orm)$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; const gok = !n.startsWith('z_'); if (gok) t.wrapT = THREE.ClampToEdgeWrapping; tex[n] = send(t, gok ? 'ham' : /_normal$/.test(n) ? 'kabartma' : 'renk'); pack.set(n, () => { t.dispose(); delete tex[n]; }); }); }
-    else await model(`${SDIR}${n}.gltf.json`, loader, async (g, im) => {
-      models[n] = g.scene; if (im) { const x = await new THREE.TextureLoader().loadAsync('data:image/webp;base64,' + im); x.flipY = false; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; send(x, 'ham'); g.scene.userData.isik = x; } const T = mapsOf(g.scene); load(T, anisotropy); if (ROAD.test(n)) far(g.scene, YOL);
-      pack.set(n, () => { for (const t of T.keys()) t.dispose(); models[n].userData.isik?.dispose(); models[n].traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); delete models[n]; });
+    else await model(SDIR + (boya(n.split(/_p|:/)[0].replace('kollar', 'kol'), n.split(':')[1]), /^(?!al|ja|kollar)\w+_p$/.test(n) ? 'silah_p.json#' + n.slice(0, -2) : n.split(':')[0] + '.gltf.json'), loader, async (g, im) => {
+      const k = n.split(':')[0]; models[k] = g.scene; if (im) { const x = await new THREE.TextureLoader().loadAsync('data:image/webp;base64,' + im); x.flipY = false; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; send(x, 'ham'); g.scene.userData.isik = x; } const T = mapsOf(g.scene); load(T, anisotropy); if (ROAD.test(n)) far(g.scene, YOL);
+      pack.set(n, () => { for (const t of T.keys()) t.dispose(); models[k].userData.isik?.dispose(); models[k].traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); delete models[k]; });
     }); tick();
   })); await settled();
 }

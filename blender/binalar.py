@@ -323,7 +323,7 @@ def komutaodasi():
     b.panel(0, 3.35, 4.6, 2.2, 0, 0x56645e, masa=True); b.panel(5.75, 2.2, 1.8, 2, -PI / 2, 0x56645e); b.panel(-5.75, 2.2, 1.8, 2, PI / 2, 0x56645e); [b.box((x, 3.76, 2.35), (1.3, .06, .62), 'isik', c) for x, c in ((-1.5, 0x3a6a88), (0, 0x3a7a58), (1.5, 0x3a6a88))]; b.dolap(-2.9, -3.45 + 6.9, 2, 0, 0x5a6a60) if 0 else None; b.kasa(5.6, -.6, .75); b.kasa(-5.6, -.5, .75); b.cuvallar(0, -2.9, 5, 2); b.tabure(-1.8, 1.8); b.tabure(1.9, 1.7, .4); b.tezgah(-2.9, -1, 1.6, .5, 1, PI / 2, 'duz', 0x56645e, 0x707c74); b.tezgah(2.9, -1, 1.6, .5, 1, PI / 2, 'duz', 0x56645e, 0x707c74)
     b.floresan(-3.6, 0, 3.05, c=0xd8f0e8); b.floresan(0, .4, 3.05, c=0xd8f0e8); b.floresan(3.6, 0, 3.05, c=0xd8f0e8); return b
 
-YER = [(balikci, batarya), (ciftlikevi, ahir), (tasev, kazievi), (dukkan, apartman), (gumruk, limanofis), (atolye, kumanda), (salon, kerpic), (dagevi, karakol), (gise, trafo), (kogus, komutaodasi)]
+YER = [(ciftlikevi, batarya), (ciftlikevi, ahir), (tasev, kazievi), (dukkan, apartman), (gumruk, limanofis), (atolye, kumanda), (tasev, kerpic), (dagevi, karakol), (gise, trafo), (kogus, komutaodasi)]
 
 def resim(bs, yol):
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 20; sc.cycles.use_denoising = False; sc.render.resolution_x, sc.render.resolution_y = 560, 380; sc.view_settings.view_transform = 'AgX'

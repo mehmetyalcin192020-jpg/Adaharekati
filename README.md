@@ -8,7 +8,8 @@
 | --- | --- |
 | `src/main.js` | Oyun döngüsü, oyuncu hareketi, dalga akışı |
 | `src/game.js` | Bölümler, ateş etme, hasar, menü |
-| `src/gun.js`, `src/recoil.js` | İki silahın modeli (AKM, pompalı), duruşlar, şarjör, pompa ve fişek doldurma, silah değiştirme (`V`, dokunmatikte SİLAH), geri tepme ve saçılma. Silah değerleri: `src/state.js` içindeki `GUNS` |
+| `src/gun.js`, `src/recoil.js` | Oyuncunun silahları (adalarda AKM ve pompalı; hikâyede Thompson, Sten, PPŞ, M1897, Lee-Enfield, Mosin): duruşlar, şarjör, tarak, sürgü ve fişek doldurma, silah değiştirme (`V`, dokunmatikte SİLAH), geri tepme ve saçılma. Silah değerleri: `src/state.js` içindeki `GUNS` |
+| `src/donem.js` | Dönem: hangi mekânda hangi ordular, üniformalar ve silahlar var. Adalarda çağdaş askerler, hikâyede İkinci Dünya Savaşı orduları |
 | `src/menufx.js` | Ana menünün hareketli katmanı: korlar, duman, uzak patlamalar |
 | `ses/` | Ses kayıtları; `node ses/paketle.mjs` hepsini `public/assets/sfx/sesler.json` içinde toplar |
 | `src/enemies.js` | Düşman türleri, hareket, ateş, isabet tepkisi, ölüm |
@@ -61,12 +62,27 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `palmiye.py`: dört palmiye → `models/palmiye.gltf.json`.
 - `cam.py`: çam ve ladin → `story/cam1`, `story/cam2`.
 - `gelistir.py`: hazır CC0 modelleri yüksek ayrıntılı kaynağından yeniden çıkarır, gölge, kir ve aşınmayı dokuya işler. `KAYNAK` (indirilen kaynaklar) ve `CIKTI` ortam değişkenlerini ister.
-- `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, pompalı (`pompali.py`, `pompaliboya.py`), eldivenli kollar, el bombası. `arac/`: tank ve kamyon. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
+- `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, pompalı (`pompali.py`, `pompaliboya.py`), eldivenli kollar, el bombası. `silah/ww2silah.py` ve `ww2boya.py`: dönem silahları, `kolww2.py`: dönem kolları. `arac/`: tank, kamyon ve dönem araçları (Sherman, Panzer IV, cip, 88'lik top, buharlı lokomotif, LCVP, Ju 52, Bf 109, Horsa, Campbeltown) ile Burma yapıları ve rıhtım vinci. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
 - `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
 - `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
 - `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.
 
 ## Hikâye mekânları
+
+| Sıra | Mekân | Tarih | Oyuncu | Düşman |
+| --- | --- | --- | --- | --- |
+| 1 | Omaha Plajı | 6 Haziran 1944 | ABD | Alman |
+| 2 | Anzio Köprübaşı | Şubat 1944 | ABD | Alman |
+| 3 | Mandalay | Mart 1945 | İngiliz Hint Ordusu | Japon |
+| 4 | Arnhem | 17–26 Eylül 1944 | İngiliz hava indirme | Alman |
+| 5 | Saint-Nazaire | 28 Mart 1942 | İngiliz komandoları | Alman |
+| 6 | Kızıl Ekim Fabrikası | Ekim–Kasım 1942 | Sovyet | Alman |
+| 7 | Kasserine Geçidi | 19–24 Şubat 1943 | ABD | Alman (çöl) |
+| 8 | Ardenler | Aralık 1944 | ABD | Alman (kış) |
+| 9 | Berlin Metrosu | Nisan–Mayıs 1945 | Sovyet | Alman |
+| 10 | Sidi Haneish | 26–27 Temmuz 1942 | SAS | Alman (çöl) |
+
+Mekânlar olaylardan esinlenir, haritaları birebir kopyalamaz. Orduyu mekân dosyasındaki `ordu` ve `dusman` seçer (`src/donem.js`). Levhalar `K.yan` (yol kenarı), `K.yonler` (yön okları) ve `K.tabela` ile yazılır.
 
 Her mekân 1650 metrelik kıvrımlı bir koridor: yürüyerek (5,5 m/sn) yaklaşık 5 dakika. Konumlar `s` (başlangıçtan uzaklık) ve `l` (orta çizgiden sağa uzaklık) ile verilir. `W.path.at(s, l)` dünya konumunu, `W.floor(x, z)` basılan yüksekliği, `G.colliders` siperleri verir.
 

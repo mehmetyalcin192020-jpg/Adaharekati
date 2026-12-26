@@ -42,10 +42,13 @@ export async function probe(url, same) {
 export async function texture(url, use, flip = true) {
   url = abs(url); const h = await fetchMap(url), n = size(h); await lock(n); try { const im = await picture(url, flip), t = new THREE.Texture(im); t.flipY = flip && !(im instanceof ImageBitmap); t.needsUpdate = true; return use(t); } finally { free(n); }
 }
+/** ad:renk istenen modelde renk dokusunun yerine geçen dosya (…_renk.webp -> …_renk_<renk>.webp) */
+const takas = new Map(), sw = u => { const m = /([^/]+)_renk\.webp$/.exec(u), r = m && takas.get(m[1]); return r ? u.replace('_renk.webp', `_renk_${r}.webp`) : u; };
+export const boya = (ad, renk) => takas.set(ad, renk);
 /** modeli yükler; use(gltf, ışık haritası) dokularını ekran kartına gönderir */
 export async function model(url, loader, use) {
-  url = abs(url); const { glb, maps, isik } = await run('model', url), dir = url.slice(0, url.lastIndexOf('/') + 1), n = (await Promise.all([...new Set(maps)].map(m => fetchMap(dir + m)))).reduce((a, h) => a + size(h), 0);
+  url = abs(url); const { glb, maps, isik } = await run('model', url), dir = url.slice(0, url.lastIndexOf('/') + 1), n = (await Promise.all([...new Set(maps)].map(m => fetchMap(sw(dir + m))))).reduce((a, h) => a + size(h), 0);
   await lock(n); try { return await use(await loader.parseAsync(glb, dir), isik); } finally { free(n); }
 }
 /** GLTFLoader'ın doku yükleyicisi */
-export const maps = { isImageBitmapLoader: true, load(url, ok, _, no) { picture(url, false).then(ok, no); }, setCrossOrigin() { return this; }, setRequestHeader() { return this; } };
+export const maps = { isImageBitmapLoader: true, load(url, ok, _, no) { picture(sw(url), false).then(ok, no); }, setCrossOrigin() { return this; }, setRequestHeader() { return this; } };

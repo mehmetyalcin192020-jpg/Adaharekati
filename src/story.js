@@ -16,6 +16,9 @@ import { audio } from './audio.js';
 import { cast } from './bvh.js';
 import { warm, precompile } from './isinma.js';
 import { clearActors, msg, play, showMenu, cover, menuInfo } from './game.js';
+import { kusan, packOf } from './donem.js';
+import { takeGuns } from './gun.js';
+import { prepLimbs } from './character.js';
 import { Squad, total } from './squad.js';
 
 const KEY = 'adaHikaye'; let done = {}; try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
@@ -59,7 +62,7 @@ class Story {
   }
   /** yeni bölgeye ilk giriş: adı ve küçük ikmal */
   enter(z) {
-    const first = !this.squad.zones.has(z), start = !this.squad.zones.size; this.squad.zones.add(z); if (start) { msg(`${this.squad.total} düşman var`, 3.4); return; }
+    const first = !this.squad.zones.has(z), start = !this.squad.zones.size; this.squad.zones.add(z); if (start) { msg(`${this.squad.total} düşman var`, 3.4); giris(this.place); return; }
     const nade = first && P.nades < NADES.max; if (nade) P.nades++; if (first) P.hp = Math.min(100, P.hp + 25); if (z.name) msg(z.name + (nade ? ' · +1 bomba' : ''), 2.6);
   }
   dispose() { this.W.dispose(); }
@@ -68,7 +71,7 @@ const Q = {}, Q2 = {}, UP = new THREE.Vector3(0, 1, 0);
 /** hikâyeden çıkış: mekânı bellekten atar */
 export function closeStory() { if (!G.story) return; G.story.dispose(); G.story = null; G.groundY = G.floorY = () => 0; G.solids = []; G.colliders = []; if (fall) weather({}); }
 export function buildPlace(i) {
-  const L = PLACES[i], t0 = performance.now(); closeStory(); dropIsland(); clearActors(); const path = new Path(L.turns, 1650, L.R ?? 90), W = new World(L, path); setMood(i, L); setLit(L.dust);
+  const L = PLACES[i], t0 = performance.now(); closeStory(); dropIsland(); clearActors(); kusan(L, LOW); takeGuns(LOW); const path = new Path(L.turns, 1650, L.R ?? 90), W = new World(L, path); setMood(i, L); setLit(L.dust);
   for (const [n, s, g, o] of L.bina) W.room(n, s, g, o); const K = makeKit(W); W.glow = K.glow(0xffffff, 3); const lay = () => { for (const z of W.zones) L.build[z.type]?.(z.s0, z.s1, K, W, z); }; W.dry = true; lay(); W.reset(); lay(); W.build();
   G.story = new Story(W); G.groundY = W.ground; G.floorY = W.floor; const tubes = tubeSpots(W); W.finish(); placeTubes(tubes, W); setSeaWorld(W); weather(L); G.story.squad = new Squad(W, G.story); toStart(); W.ms = performance.now() - t0; return W;
 }
@@ -88,16 +91,18 @@ export function revive() {
 
 /* ---------- menü ---------- */
 let busy = 0;
+/** başlangıç yazısı: yer, tarih ve görev */
+let girisT; function giris(p) { const e = $('giris'); e.innerHTML = `<b>${p.name}</b><i>${p.yer} · ${p.tarih}</i><span>${p.desc}</span>`; e.className = 'ac'; clearTimeout(girisT); girisT = setTimeout(() => e.className = '', 9000); }
 export function openPlaces() {
   showMenu('hikaye', 'HİKÂYE BÖLÜMÜ', 'On mekân, her biri baştan sona düşmanlarla dolu bir yol. İlerledikçe yenileri gelir; çıkmak için hepsini temizle.', '');
-  $('yerler').innerHTML = PLACES.map((p, i) => `<li><button data-i="${i}"><img alt="" width="480" height="270" src="./assets/ui/yer${i}-m.webp"><b>${p.name}</b><span>${p.desc}</span><i>${total(i)} düşman</i>${done[i] ? '<em>Tamamlandı</em>' : ''}</button></li>`).join('');
+  $('yerler').innerHTML = PLACES.map((p, i) => `<li><button data-i="${i}"><img alt="" width="480" height="270" src="./assets/ui/yer${i}-m.webp"><small>${p.tarih}</small><b>${p.name}</b><span>${p.desc}</span><i>${total(i)} düşman</i>${done[i] ? '<em>Tamamlandı</em>' : ''}</button></li>`).join('');
 }
 export async function choose(i) {
-  const L = PLACES[i], n = ++busy, go = $('go'); showMenu('yer', L.name.toLocaleUpperCase('tr'), L.desc, 'Yükleniyor… %0'); cover('yer' + i); go.disabled = true; go.style.setProperty('--p', 0);
+  const L = PLACES[i], n = ++busy, go = $('go'); showMenu('yer', L.name.toLocaleUpperCase('tr'), `${L.yer}, ${L.tarih}. ${L.desc}`, 'Yükleniyor… %0'); cover('yer' + i); go.disabled = true; go.style.setProperty('--p', 0);
   try {
-    await loadPack(['bn' + i, 'parca', ...L.models], [...new Set([...L.texs.flatMap(t => LOW ? [`z_${t}_renk`, `z_${t}_normal`] : [`z_${t}_renk`, `z_${t}_normal`, `z_${t}_orm`]), L.sky])], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); } }, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    await loadPack(['bn' + i, 'parca', ...packOf(L, LOW), ...L.models], [...new Set([...L.texs.flatMap(t => LOW ? [`z_${t}_renk`, `z_${t}_normal`] : [`z_${t}_renk`, `z_${t}_normal`, `z_${t}_orm`]), L.sky])], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); } }, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     if (n != busy) return; go.textContent = 'Mekân kuruluyor…'; go.style.setProperty('--p', .96); await new Promise(r => setTimeout(r, 40)); if (n != busy) return;
-    buildPlace(i); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla';
+    buildPlace(i); prepLimbs(); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla';
   } catch (e) { console.error('mekân yüklenemedi', e); if (n == busy && G.story) closeStory(); if (n == busy) go.textContent = 'Yüklenemedi: yeniden dene', go.disabled = false, G.state = 'yerHata'; }
 }
 $('yerler').onclick = e => { const b = e.target.closest('button'); if (b) { audio(); choose(+b.dataset.i); } };

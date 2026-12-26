@@ -4,7 +4,8 @@ from scipy.spatial import cKDTree
 tip=sys.argv[1];g=govde(tip);P=g['P'];W=g['W'];H={n:g['H'][i] for n,i in IX.items()}
 BF=[(f,t) for f,t,q in zip(g['F'],g['FT'],g['G']) if q=='body'];q4=np.array([f for f,_ in BF]);u4=g['VT'][np.array([t for _,t in BF])];BT=np.r_[q4[:,[0,1,2]],q4[:,[0,2,3]]];BU=np.r_[u4[:,[0,1,2]],u4[:,[0,2,3]]];BN=vnorm(P,BT)
 L=[] # parçalar
-def ek(ad,mat,P_,F,U,W_,Np=None,src=None,**k):L.append(dict(ad=ad,mat=mat,P=np.asarray(P_,float),F=np.asarray(F),U=np.asarray(U,float),W=W_,N=Np,src=src,**k))
+WW=tip in('al','ja');TAB='gunner' if WW else tip;GR=None # GR: o an eklenen teçhizat takımı
+def ek(ad,mat,P_,F,U,W_,Np=None,src=None,**k):k.setdefault('grup',GR);L.append(dict(ad=ad,mat=mat,P=np.asarray(P_,float),F=np.asarray(F),U=np.asarray(U,float),W=W_,N=Np,src=src,**k))
 def tek(n,a):r=np.zeros((n,21));[r.__setitem__((slice(None),IX[b]),w) for b,w in a.items()];return r
 def al3(p):
     r=np.zeros(len(p))
@@ -19,7 +20,7 @@ def kati(n,yer,s,R=np.eye(3)):
 # ------------------------------------------------ kumaş
 kum={}
 for a in('gomlek','pantolon'):
-    d=np.load(f'{tip}-{a}.npz');q,U=d[a+'_F'],d[a+'_U'];kum[a]=dict(P=d[a+'_P'].copy(),F=np.r_[q[:,[0,1,2]],q[:,[0,2,3]]],U=np.r_[U[:,[0,1,2]],U[:,[0,2,3]]],W=d[a+'_W'],P0=d[a+'_P0'])
+    d=np.load(f'{TAB}-{a}.npz');q,U=d[a+'_F'],d[a+'_U'];kum[a]=dict(P=d[a+'_P'].copy(),F=np.r_[q[:,[0,1,2]],q[:,[0,2,3]]],U=np.r_[U[:,[0,1,2]],U[:,[0,2,3]]],W=d[a+'_W'],P0=d[a+'_P0'])
 for a,k in kum.items(): # benzetimin sivri kırışıklarını al; gömleği pantolonun içine sok
     e=np.unique(np.sort(np.concatenate([k['F'][:,[0,1]],k['F'][:,[1,2]],k['F'][:,[2,0]]]),1),axis=0);V=k['P'];cn=np.bincount(e.ravel(),minlength=len(V))[:,None]
     for it in range(16):
@@ -47,26 +48,6 @@ bot={'rusher':'brown-hiking-boot'}.get(tip,'black-combat-boots');bs=.157;boot=ka
 bp=boot[0];sd=np.sign(boot[0][:,0]);x0=.455*bs # her tek botu kendi ayağına taşı, hafif dışa döndür
 for s_,k in((1,'L'),(-1,'R')):
     m=sd==s_;q=bp[m]-[s_*x0,0,0];q[:,2]+=.36*bs;d=H['toe'+k]-H['ft'+k];a=np.arctan2(d[0],d[2]);c,sn=np.cos(a),np.sin(a);R=np.array([[c,0,sn],[0,1,0],[-sn,0,c]]);bp[m]=q@R.T+[H['ft'+k][0],0,H['ft'+k][2]-.008];boot[3][m]=boot[3][m]@R.T
-sikistir(kum['pantolon'],boot,(kum['pantolon']['P'][:,1]<bp[:,1].max()-.004),.7)
-for i in np.where(kum['gomlek']['P'][:,1]<.15)[0]:
-    V=kum['gomlek']['P'];q,n,_,dl=beden.find_nearest(Vector(V[i]));t=float(ss(.150,.118,V[i,1]));o=n1(V[i]-np.array(q));V[i]=np.array(q)+o*(dl*(1-t)+.0006*t)
-Y=Yuzey();Y.ekle(P,BT,W)
-for a in('gomlek','pantolon'):k=kum[a];Y.ekle(k['P'],k['F'],k['W'])
-UNI={'rusher':'haki','gunner':'kamu','heavy':'gri','boss':'siyah'}[tip]
-for a in('gomlek','pantolon'):
-    k=kum[a];ek(a,UNI,k['P'],k['F'],k['U'],k['W'],P0=k['P0'],yuksek=True)
-if True:
-    y=bp[:,1];wb=np.zeros((len(bp),21));t=ss(-.735,-.66,y)
-    for s_,k in((1,'L'),(-1,'R')):
-        m=bp[:,0]*s_>0;toe=ss(H['toe'+k][2]-.02,H['toe'+k][2]+.03,bp[:,2])*(1-t);wb[m,IX['sh'+k]]=t[m];wb[m,IX['toe'+k]]=toe[m];wb[m,IX['ft'+k]]=(1-t-toe)[m]
-    ek('bot','kbot' if tip in('rusher',) else 'bot',bp,boot[1],boot[2],wb,boot[3],boot[4],hedef=9000)
-if VEST:
-    v=vest;t=ss(.24,.40,v[0][:,1]);wv=tek(len(v[0]),{});wv[:,IX['chest']]=t;wv[:,IX['spine']]=1-t;o_=ss(.54,.62,v[0][:,1])[:,None]*.75;wo=Y.agirlik(v[0]);wo[:,[IX['head'],IX['neck']]]=0;wo/=np.maximum(wo.sum(1,keepdims=True),1e-6);wv=wv*(1-o_)+wo*o_;ek('yelek',{'gunner':'yelek_yesil','heavy':'yelek_gri','boss':'yelek_siyah'}[tip],v[0],v[1],v[2],wv,v[3],v[4],hedef=9500);Y.ekle(v[0],v[1],wv)
-# ------------------------------------------------ eller
-if tip=='rusher':
-    p=alt((AL>.40)&(arm>.9));ek('kol','ten',p[0],p[1],p[2],p[3],p[4])
-else:
-    e=alt((AL>.93)&(arm>.9),.0022);ek('eldiven','eldiven',e[0],e[1],e[2],e[3])
 def isinR(c,ax,ref=(0,0,1),r0=.35,mn=.02,Yz=None,yum=3):
     """eksene dik kesitte dıştan içe yarıçap (yumuşatılmış)"""
     ax=n1(np.array(ax,float));ref=np.array(ref,float);e1=n1(ref-ax*(ref@ax));e2=np.cross(ax,e1);n=72;r=np.full(n,np.nan)
@@ -76,6 +57,40 @@ def isinR(c,ax,ref=(0,0,1),r0=.35,mn=.02,Yz=None,yum=3):
     m=np.isnan(r);r[m]=np.nanmedian(r);r=np.maximum(r,mn)
     for _ in range(yum):r=np.maximum((np.roll(r,1)+2*r+np.roll(r,-1))/4,r-.003)
     return lambda a:np.interp((a%(2*np.pi))/(2*np.pi)*n,np.arange(n+1),np.r_[r,r[0]])
+def konc(k,dolak):
+    """baldırı saran çizme koncu ya da dolak: ayak bileğinden diz altına"""
+    Yg=Yuzey();Yg.ekle(P,BT,W);Yg.ekle(bp,boot[1],np.zeros((len(bp),21)));A,B_=H['sh'+k],H['ft'+k];ax=n1(B_-A);u=np.linspace(.17,1.,110 if dolak else 40);n=72;th=np.linspace(0,2*np.pi,n,endpoint=False);e1=n1(np.array([0,0,1.])-ax*ax[2]);e2=np.cross(ax,e1);G=[];cs=[isinR(A+(B_-A)*x,ax,r0=.13,mn=.03,Yz=Yg,yum=8) for x in np.linspace(.17,.985,12)]
+    for x in u:
+        q=(x-.17)/.815*11;i=min(int(q),10);r=np.array([cs[i](a)*(1-q+i)+cs[i+1](a)*(q-i) for a in th])
+        if dolak:f=(x*9.5+th/(2*np.pi))%1;r=r+.0075+.0048*(1-f)**.7*ss(0,.10,f)
+        else:r=r+.0085+.0075*ss(.55,.17,x)+.0016*np.sin(x*62+np.sin(th*2+x*9)*1.5)*ss(.62,.80,x)+.0012*np.sin(x*31+th*2)*ss(.25,.5,x)
+        G.append(A+(B_-A)*x+(e1*np.cos(th)[:,None]+e2*np.sin(th)[:,None])*r[:,None])
+    ic=[G[0]+ax*d-n1(G[0]-(A+(B_-A)*u[0]))*o for d,o in((.0008,.0015),(.003,.0035),(.03,.006))][::-1];G=np.array(ic+G);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(G,axis=0),axis=2).mean(1))];U=np.stack([np.broadcast_to(np.linspace(0,2*np.pi*.055,n+1)[None],(len(G),n+1)),np.broadcast_to(l[:,None],(len(G),n+1))],-1);return cevir(izgara(G,U,True),lambda q:n1((q-A)-((q-A)@ax)[:,None]*ax))
+KONC=[konc(k,tip=='ja') for k in 'LR'] if WW else []
+for p_ in KONC:sikistir(kum['pantolon'],p_,(kum['pantolon']['P'][:,1]<p_[0][:,1].max()+.003),.62,.002)
+sikistir(kum['pantolon'],boot,(kum['pantolon']['P'][:,1]<bp[:,1].max()-.004),.7)
+for i in np.where(kum['gomlek']['P'][:,1]<.15)[0]:
+    V=kum['gomlek']['P'];q,n,_,dl=beden.find_nearest(Vector(V[i]));t=float(ss(.150,.118,V[i,1]));o=n1(V[i]-np.array(q));V[i]=np.array(q)+o*(dl*(1-t)+.0006*t)
+Y=Yuzey();Y.ekle(P,BT,W)
+for a in('gomlek','pantolon'):k=kum[a];Y.ekle(k['P'],k['F'],k['W'])
+UNI={'rusher':'haki','gunner':'kamu','heavy':'gri','boss':'siyah','al':'feld','ja':'haki_j'}[tip]
+for a in('gomlek','pantolon'):
+    k=kum[a];ek(a,UNI,k['P'],k['F'],k['U'],k['W'],P0=k['P0'],yuksek=True)
+if True:
+    y=bp[:,1];wb=np.zeros((len(bp),21));t=ss(-.735,-.66,y)
+    for s_,k in((1,'L'),(-1,'R')):
+        m=bp[:,0]*s_>0;toe=ss(H['toe'+k][2]-.02,H['toe'+k][2]+.03,bp[:,2])*(1-t);wb[m,IX['sh'+k]]=t[m];wb[m,IX['toe'+k]]=toe[m];wb[m,IX['ft'+k]]=(1-t-toe)[m]
+    kes_=np.ones(len(boot[1]),bool) if not WW else (bp[boot[1]][:,:,1]<H['ftL'][1]+.018).all(1) # koncun altında kalan bağcıklar
+    ek('bot',{'rusher':'kbot','ja':'jbot','al':'cizme'}.get(tip,'bot'),bp,boot[1][kes_],boot[2][kes_],wb,boot[3],boot[4],hedef=9000)
+for k_,p_ in zip('LR',KONC):t_=ss(H['ft'+k_][1]+.10,H['ft'+k_][1]+.01,p_[0][:,1])*.6;w_=np.zeros((len(p_[0]),21));w_[:,IX['sh'+k_]]=1-t_;w_[:,IX['ft'+k_]]=t_;ek('konc','dolak' if tip=='ja' else 'cizme2',*p_,w_,hedef=5200);Y.ekle(p_[0],p_[1],w_)
+if VEST:
+    v=vest;t=ss(.24,.40,v[0][:,1]);wv=tek(len(v[0]),{});wv[:,IX['chest']]=t;wv[:,IX['spine']]=1-t;o_=ss(.54,.62,v[0][:,1])[:,None]*.75;wo=Y.agirlik(v[0]);wo[:,[IX['head'],IX['neck']]]=0;wo/=np.maximum(wo.sum(1,keepdims=True),1e-6);wv=wv*(1-o_)+wo*o_;ek('yelek',{'gunner':'yelek_yesil','heavy':'yelek_gri','boss':'yelek_siyah'}[tip],v[0],v[1],v[2],wv,v[3],v[4],hedef=9500);Y.ekle(v[0],v[1],wv)
+# ------------------------------------------------ eller
+if WW:p=alt((AL>.925)&(arm>.9));ek('kol','ten',p[0],p[1],p[2],p[3],p[4])
+elif tip=='rusher':
+    p=alt((AL>.40)&(arm>.9));ek('kol','ten',p[0],p[1],p[2],p[3],p[4])
+else:
+    e=alt((AL>.93)&(arm>.9),.0022);ek('eldiven','eldiven',e[0],e[1],e[2],e[3])
 def eksen(k,u,b='fa',c_='hand'):A,B=H[b+k],H[c_+k];return A+(B-A)*u,n1(B-A)
 Yk=Yuzey();Yk.ekle(P,BT,W);[Yk.ekle(kum[a]['P'],kum[a]['F'],kum[a]['W']) for a in kum]
 for k in'LR':
@@ -86,6 +101,7 @@ for k in'LR':
             p=halka(c,ax,r,pr,64);ek('kivrik',UNI,*p,Y.agirlik(p[0]))
     else:
         c,ax=eksen(k,.90);r=isinR(c,ax,r0=.09,Yz=Yk);p=halka(c,ax,r,[(-.012,-.022),(.0005,-.021),(.0025,-.018),(.0028,0),(.0025,.018),(.0005,.021),(-.010,.022)],40);ek('manset',UNI,*p,Y.agirlik(p[0]))
+        if WW:continue
         Yg=Yuzey();a=[q for q in L if q['ad']=='eldiven'][0];Yg.ekle(a['P'],a['F'],a['W']);c,ax=eksen(k,.985);r=isinR(c,ax,r0=.08,Yz=Yg);p=halka(c,ax,r,[(-.004,-.020),(.002,-.019),(.0032,-.014),(.0022,-.006),(.0030,0),(.0022,.006),(.0030,.012),(.0005,.017),(-.003,.018)],40);ek('eldiven_bilek','eldiven2',*p,Y.agirlik(p[0]))
 # ------------------------------------------------ yaka
 nc=np.array([0,.655,.030]);nk=n1(np.array([0,1,.28]));Yb=Yuzey();Yb.ekle(P,BT,W)
@@ -121,7 +137,7 @@ if tip=='rusher':
     Y.ekle(L[-1]['P'],L[-1]['F'],L[-1]['W'])
     for y in(.55,.47,.39,.31,.23):dugme((0,y,.25),F_,.006)
 # kargo cepleri: uyluğun dış yanı
-for k,s_ in(('L',1),('R',-1)):
+for k,s_ in(('L',1),('R',-1)) if not WW else ():
     eb=(H['th'+k],H['sh'+k]-H['th'+k],.09);ek_=(H['sh'+k]+[0,0,-.005],(0,1,0),.075);c=H['th'+k]+(H['sh'+k]-H['th'+k])*.60;d=(-s_*.96,0,-.28);p=yama(Y,c+[s_*.09,0,.01],d,(0,1,0),.135,.165,.007,sis=.010,kose=.014,yay=4,eks=eb);ek('kargo',UNI,*p,Y.agirlik(p[0]));Y.ekle(p[0],p[1],Y.agirlik(p[0]));p=yama(Y,c+[s_*.09,.062,.01],d,(0,1,0),.145,.050,.0035,kose=.012,yay=4,eks=eb);ek('kargokapak',UNI,*p,Y.agirlik(p[0]))
     if tip in('gunner',):
         c=H['sh'+k]+[0,.0,.0];p=yama(Y,c+[0,.0,.05],(0,0,-1),(0,1,0),.115,.20,.0022,kose=.03,yay=4,eks=ek_);ek('dizyama',UNI,*p,Y.agirlik(p[0]))
@@ -129,8 +145,26 @@ for k,s_ in(('L',1),('R',-1)):
         c=H['sh'+k]+[0,.005,0]
         for y in(.045,-.05):r=isinR(c+[0,y,0],(0,1,0),r0=.108,mn=.05,yum=8);p=halka(c+[0,y,0],(0,1,0),r,[(-.004,-.0145),(.002,-.0145),(.0028,-.012),(.0028,.012),(.002,.0145),(-.004,.0145)],40);ek('dizkayis','dokuma_siyah',*p,Y.agirlik(p[0]))
         p=yama(Y,c+[0,0,.05],(0,0,-1),(0,1,0),.135,.165,.013,r=.02,sis=.012,kose=.045,yay=8,eks=ek_);w_=np.repeat(Y.agirlik(np.array([c+[0,.03,.07]])),len(p[0]),0);w_=tek(len(p[0]),{'th'+k:.45,'sh'+k:.55});ek('dizlik','sertplastik',*p,w_);Y.ekle(p[0],p[1],w_);p=yama(Y,c+[0,0,.06],(0,0,-1),(0,1,0),.085,.10,.004,r=.004,sis=.003,kose=.028,yay=8,eks=ek_);ek('dizlik2','sertplastik',*p,w_[:len(p[0])] if len(p[0])<=len(w_) else np.repeat(w_[:1],len(p[0]),0))
+if WW: # ceket: ön pat, dört kapaklı cep, bel altına inen etek
+    p=kayis(Yk,[(0,y,.2) for y in np.linspace(.585,.10,24)],.036,.0014,kal=.0006);ek('pat',UNI,*p,Y.agirlik(p[0]))
+    for x in(-.080,.080):
+        on(x,.400,.112,.130,.0035,UNI,kose=.012,sis=.007,yay=4);on(x,.460,.120,.046,.0030,UNI,kose=.014,yay=4,ad='kapak');dugme((x,.443,.2),F_,mat='dugme_gri')
+    for y in(.55,.47,.39,.31,.23,.16):dugme((0,y,.25),F_,.0068,mat='dugme_gri')
+    n=108;th=np.linspace(0,2*np.pi,n,endpoint=False);kc_=np.array([0,.115,.022]);G=[];RS=[];eski=None;uz=.205
+    for y in np.linspace(0,uz,15):
+        r_=isinR(kc_-[0,y,0],(0,1,0),r0=.34,yum=16);r_=np.array([r_(a) for a in th]);r_=r_ if eski is None else np.maximum(eski-.002,np.maximum(r_,eski*.985));eski=r_;RS.append(r_)
+    from scipy.ndimage import gaussian_filter as gf_
+    RS=np.array(RS);RS=np.maximum(gf_(RS,(2.2,2.5),mode=('nearest','wrap')),RS-.004)
+    for y,r_ in zip(np.linspace(0,uz,15),RS):
+        t=y/uz;dal=(.010*np.sin(th*5+.6)+.007*np.sin(th*9+2.2)+.004*np.sin(th*14+1))*t**1.3;G.append(kc_-[0,y,0]+np.stack([np.sin(th),0*th,np.cos(th)],1)*(r_+.004+.016*t+dal)[:,None])
+    G=np.array(G);yon=np.stack([np.sin(th),0*th,np.cos(th)],1);G=np.concatenate([G[:1]+[0,.02,0]-yon*.004,G,G[-1:]-yon*.0025-[0,.0022,0],G[-1:]-yon*.006,G[8:9]-yon*.008]);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(G,axis=0),axis=2).mean(1))];U=np.stack([np.broadcast_to(np.linspace(0,2*np.pi*.17,n+1)[None],(len(G),n+1)),np.broadcast_to(l[:,None],(len(G),n+1))],-1);p=cevir(izgara(G,U,True),lambda q:n1((q-kc_)*[1,0,1]))
+    w_=Y.agirlik(p[0]);t=np.clip((kc_[1]-p[0][:,1])/uz,0,1);bac=np.clip(t*1.05-.12,0,.72);sol=ss(-.09,.09,p[0][:,0]);w_=w_*0;w_[:,IX['hips']]=1-bac;w_[:,IX['thL']]=bac*sol;w_[:,IX['thR']]=bac*(1-sol);ek('etek',UNI,*p,w_,hedef=5200);Y.ekle(p[0],p[1],w_)
+    for x in(-.105,.105):
+        eg=np.sign(x)
+        for y,w,h,t_,ad in((.005,.115,.13,.003,'cep'),(.055,.125,.045,.0032,'kapak')):p=yama(Y,(x,y,.2),(-eg*.35,0,-1),(0,1,0),w,h,t_,kose=.013,yay=6,ad=.006);w_=Y.agirlik(p[0]);ek(ad,UNI,*p,w_)
+        dugme((x,.040,.3),F_,mat='dugme_gri')
 # ------------------------------------------------ kemer
-kc=np.array([0,.115,.022]);r=isinR(kc,(0,1,0),r0=.3,yum=10);km={'rusher':'kanvas','gunner':'dokuma_yesil','heavy':'dokuma_siyah','boss':'deri_siyah'}[tip];p=halka(kc,(0,1,0),r,[(-.006,-.025),(.0025,-.025),(.0042,-.0225),(.0045,0),(.0042,.0225),(.0025,.025),(-.006,.025)],96);w_=tek(len(p[0]),{'hips':.8,'spine':.2});ek('kemer',km,*p,w_);Y.ekle(p[0],p[1],w_)
+kc=np.array([0,.115,.022]);r=isinR(kc,(0,1,0),r0=.3,yum=10);km={'rusher':'kanvas','gunner':'dokuma_yesil','heavy':'dokuma_siyah','boss':'deri_siyah','al':'deri_siyah','ja':'deri_kahve'}[tip];p=halka(kc,(0,1,0),r,[(-.006,-.025),(.0025,-.025),(.0042,-.0225),(.0045,0),(.0042,.0225),(.0025,.025),(-.006,.025)],96);w_=tek(len(p[0]),{'hips':.8,'spine':.2});ek('kemer',km,*p,w_);Y.ekle(p[0],p[1],w_)
 zf=kc[2]+r(0.)+.006;q=kutu((0,.115,zf+.001),(.062,.046,.006),.0028);ek('toka','pirinc' if tip in('rusher','boss') else 'celik',*q,tek(len(q[0]),{'hips':.8,'spine':.2}))
 def kese(a,w,h,t,mat,y=.105,kapak=.42,b=None,dug='celik',sis=.006,wm={'hips':.85,'spine':.15}):
     """kemere takılı cep: a derece (0 ön, + sol)"""
@@ -138,6 +172,61 @@ def kese(a,w,h,t,mat,y=.105,kapak=.42,b=None,dug='celik',sis=.006,wm={'hips':.85
     if kapak:
         p=yama(Y,c+[0,h*(.5-kapak/2)+.004,0],d,(0,1,0),w+.006,h*kapak+.008,.0032,kose=.012,yay=6,ad=.0045);Wm=tek(len(p[0]),wm);ek('kesekapak',mat,*p,Wm);Y.ekle(p[0],p[1],Wm);cc=c+[0,h*(.5-kapak)+.010,0];h_=Y.isin(cc-d*.25,d,.5)
         if h_:q=halka(h_[0],-d,lambda a:.0062,[(-.0062,.0045),(-.003,.0050),(0,.0032),(0,0)],14,ref=(0,1,.01));ek('citcit',dug,*q,tek(len(q[0]),wm))
+import copy
+if WW:
+    Y0=Y
+    def takim(g):
+        global Y,GR
+        GR=g;Y=Yuzey();[Y.ekle(a,b,c) for a,b,c in zip(Y0.P,[f-o for f,o in zip(Y0.F,np.cumsum([0]+[len(q) for q in Y0.P]))],Y0.W)]
+    def matara(a,y=.03):
+        m=kati('metal-water-canteen',(0,0,0),.088);keep=m[0][:,1]<.72*.088*1.06;f=m[1][keep[m[1]].all(1)];um=m[2][keep[m[1]].all(1)];R_=rot(np.array([0,1,0]),np.radians(a));d=np.array([np.sin(np.radians(a)),0,np.cos(np.radians(a))]);q=m[0]@R_.T+kc+d*(r(np.radians(a))+.035)+[0,y-.115,0];ek('matara','matara',q,f,um,tek(len(q),{'hips':1}),m[3]@R_.T,m[4],hedef=2600)
+    def askilar(mt,w=.030):
+        for s_ in(1,-1):
+            pts=[(s_*.085,.125,.16),(s_*.090,.25,.18),(s_*.095,.40,.18),(s_*.098,.52,.16),(s_*.092,.61,.08),(s_*.082,.625,.02),(s_*.055,.56,-.09),(0,.44,-.12),(0,.28,-.12),(0,.13,-.10)];p=kayis(Y,pts,w,.0032,yum=22);ek('aski',mt,*p,Y.agirlik(p[0]));Y.ekle(p[0],p[1],L[-1]['W']);h_=Y.isin((s_*.093,.33,.4),(0,0,-1),.5)
+            if h_:q=kutu(h_[0]+[0,0,.0005],(w+.008,.024,.004),.0018);ek('askitoka','celik',*q,np.repeat(Y.agirlik(h_[0][None]),len(q[0]),0))
+    def silindir(c,ax,r_,b,mt,wm,n=28,pr=None):p=halka(np.array(c),ax,lambda a:0*a+1e-6,pr or [(1e-4,-b/2),(r_*.9,-b/2),(r_,-b/2+.004),(r_,b/2-.05),(r_*1.05,b/2-.048),(r_*1.05,b/2-.004),(r_*.95,b/2),(1e-4,b/2)],n,ref=(1,.1,.2));u=p[2].copy();u[...,0]*=r_/1e-6;ek('kutu',mt,p[0],p[1],u,tek(len(p[0]),wm))
+if tip=='al':
+    KS={'deri':'deri_siyah'}
+    def arka(ekmek=True):
+        if ekmek:kese(-140,.20,.20,.032,'ekmekt',y=.035,kapak=.5,sis=.018);matara(-168,.030)
+        a=np.radians(150);d=np.array([np.sin(a),0,np.cos(a)]);silindir(kc+d*(r(a)+.052)+[0,-.02,0],n1(np.array([.95,.30,.25])),.042,.25,'teneke',{'hips':1})
+    takim('a') # hücum eri: makineli tabanca şarjör cepleri
+    for a in(-44,-32,-20,20,32,44):kese(a,.040,.185,.028,'kanvas',y=.050,kapak=.24,sis=.003,dug='deri_siyah')
+    askilar('deri_siyah',.028);kese(-140,.20,.20,.032,'ekmekt',y=.035,kapak=.5,sis=.018);matara(-168,.030)
+    takim('b') # piyade: üçer gözlü fişeklikler, kazma kını
+    for a in(-52,-38,-24,24,38,52):kese(a,.056,.078,.036,'deri_siyah',y=.100,kapak=.52,sis=.004)
+    askilar('deri_siyah');arka()
+    d=np.array([np.sin(np.radians(105)),0,np.cos(np.radians(105))]);c=kc+d*(r(np.radians(105))+.018);q=kutu(c+[0,-.10,0],(.016,.25,.030),.006,n=4);ek('kasatura','teneke',*q,tek(len(q[0]),{'hips':.7,'thL':.3}));q=kutu(c+[0,.075,0],(.020,.10,.026),.007,n=4);ek('kabza','ahsap',*q,tek(len(q[0]),{'hips':.8,'thL':.2}))
+    takim('c') # makineli tüfekçi: omuzdan sarkan fişek şeritleri, yedek namlu kovanı
+    askilar('deri_siyah');arka(False);kese(-70,.11,.15,.050,'teneke',y=.085,kapak=.3,sis=.0);kese(62,.08,.10,.03,'deri_siyah',y=.09)
+    fis=[(1e-4,-.040),(.0058,-.040),(.0058,.010),(.0040,.018),(.0039,.026),(1e-4,.040)]
+    for s_,al_ in((1,.30),(-1,.24)):
+        pts=[(s_*.03,al_,.2),(s_*.075,al_+.06,.2),(s_*.105,al_+.16,.2),(s_*.112,.54,.16),(s_*.105,.62,.07),(s_*.090,.635,-.02),(s_*.055,.62,-.10),(0,.60,-.13)];p=kayis(Y,pts,.030,.003,kal=.003,yum=16,adim=.0135);nk_=len(p[0])//7;q=p[0].reshape(nk_,7,3);w0=Y.agirlik(q[:,3]);ek('serit','celik',*p,np.repeat(w0,7,0))
+        for i in range(nk_):
+            T=n1(q[min(i+1,nk_-1),3]-q[max(i-1,0),3]);S_=n1(q[i,5]-q[i,1]);N_=n1(np.cross(T,S_));o=q[i,3]-(q[i,0]+q[i,6])/2;N_=N_ if N_@o>0 else -N_;g_=halka(q[i,3]+N_*.0052,S_*s_,lambda a:0*a+1e-6,fis,8,ref=T);u=g_[2].copy();u[...,0]*=5000;ek('fisek','pirinc',g_[0],g_[1],u,np.repeat(w0[i:i+1],len(g_[0]),0))
+    silindir((-.02,.40,-.205),n1(np.array([.45,.89,.0])),.034,.52,'teneke',{'chest':.8,'spine':.2})
+    takim('d') # subay: tabanca kılıfı, dürbün, harita çantası
+    kese(48,.10,.155,.040,'deri_siyah',y=.075,kapak=.55,sis=.008);kese(-120,.17,.21,.030,'deri_siyah',y=.02,kapak=.5,sis=.006)
+    p=kayis(Y,[(-.09,.62,.06),(-.085,.55,.14),(-.055,.45,.18),(.0,.40,.2),(.055,.45,.18),(.085,.55,.14),(.09,.62,.06),(.07,.64,-.04),(0,.63,-.09),(-.07,.64,-.04)],.012,.0025,kapali=True,yum=8);ek('durbunkayis','deri_siyah',*p,Y.agirlik(p[0]));h_=Y.isin((0,.375,.5),(0,0,-1),.6);c=h_[0]+[0,0,.028]
+    for s_ in(1,-1):silindir(c+[s_*.034,-.012,0],(0,-1,0),.026,.10,'sertplastik',{'chest':.6,'spine':.4},24,[(1e-4,-.052),(.013,-.052),(.015,-.045),(.015,-.028),(.020,-.020),(.020,.008),(.026,.022),(.027,.050),(.024,.052),(.022,.044),(1e-4,.044)])
+    silindir(c+[0,-.022,0],(0,-1,0),.010,.07,'sertplastik',{'chest':.6,'spine':.4},16,[(1e-4,-.03),(.008,-.03),(.008,.03),(1e-4,.03)]);q=kutu(c+[0,-.005,0],(.056,.012,.014),.003);ek('kopru','sertplastik',*q,tek(len(q[0]),{'chest':.6,'spine':.4}))
+    for k,s_ in(('L',1),('R',-1)):p=kayis(Yk,[(s_*.095,.70,.03),(s_*.125,.70,.028),(s_*.155,.68,.025),(s_*.185,.65,.022)],.042,.0035,adim=.006);w_=Y.agirlik(p[0]);ek('apolet','sirma',*p,w_)
+    GR=None;Y=Y0
+if tip=='ja':
+    takim('a')
+    for a in(-30,30):kese(a,.105,.080,.045,'deri_kahve',y=.098,kapak=.5,sis=.004,dug='pirinc')
+    p=kayis(Y,[(.10,.62,.06),(.06,.50,.18),(.0,.38,.2),(-.08,.24,.2),(-.17,.12,.12),(-.20,.08,-.02),(-.14,.14,-.14),(-.03,.30,-.14),(.06,.48,-.13),(.10,.60,-.06)],.030,.003,kapali=True,yum=14);ek('aski','kanvas',*p,Y.agirlik(p[0]));Y.ekle(p[0],p[1],L[-1]['W']);kese(-105,.20,.19,.034,'kanvas',y=.02,kapak=.5,sis=.018);matara(120,.02)
+    takim('b')
+    for a in(-30,30):kese(a,.105,.080,.045,'deri_kahve',y=.098,kapak=.5,sis=.004,dug='pirinc')
+    kese(180,.150,.085,.050,'deri_kahve',y=.098,kapak=.5,sis=.004,dug='pirinc')
+    p=kayis(Y,[(-.10,.62,.06),(-.06,.50,.18),(.0,.38,.2),(.08,.24,.2),(.17,.12,.12),(.20,.08,-.02),(.14,.14,-.14),(.03,.30,-.14),(-.06,.48,-.13),(-.10,.60,-.06)],.030,.003,kapali=True,yum=14);ek('aski','kanvas',*p,Y.agirlik(p[0]));Y.ekle(p[0],p[1],L[-1]['W']);kese(110,.20,.19,.034,'kanvas',y=.02,kapak=.5,sis=.018);matara(-125,.02)
+    d=np.array([np.sin(np.radians(80)),0,np.cos(np.radians(80))]);c=kc+d*(r(np.radians(80))+.018);q=kutu(c+[0,-.16,0],(.016,.38,.030),.006,n=4);ek('kasatura','teneke',*q,tek(len(q[0]),{'hips':.6,'thL':.4}));q=kutu(c+[0,.075,0],(.020,.10,.026),.007,n=4);ek('kabza','ahsap',*q,tek(len(q[0]),{'hips':.8,'thL':.2}))
+    takim('c')
+    for a in(-62,-28,28,62):kese(a,.085,.125,.045,'deri_kahve',y=.080,kapak=.45,sis=.005,dug='pirinc')
+    m=kati('military-tactical-backpack',(0,.435,-.235),(.262,.235,.215),np.diag([-1,1,-1.]));bz=m[0];keep=~(bz[:,2]>-.235+.12*.215);f=m[1][keep[m[1]].all(1)];um=m[2][keep[m[1]].all(1)];ek('canta','canta',bz,f,um,tek(len(bz),{'chest':.8,'spine':.2}),m[3],m[4],hedef=7000)
+    for s_ in(1,-1):
+        pts=[(s_*.085,.60,-.10),(s_*.092,.635,-.03),(s_*.098,.64,.03),(s_*.108,.59,.10),(s_*.118,.51,.13),(s_*.125,.43,.13),(s_*.128,.36,.13)];p=kayis(Y,pts,.042,.006,yum=14);ek('cantaaski','kanvas',*p,Y.agirlik(p[0]))
+    GR=None;Y=Y0
 if tip=='rusher':
     for a in(-52,-27,27,52):kese(a,.074,.118,.030,'kanvas',y=.098)
     kese(150,.17,.19,.045,'kanvas',y=.045,kapak=.55,sis=.02)
@@ -214,6 +303,36 @@ if tip=='rusher':
     p=kask('migfer_haki');ek('migfer','migfer_haki',*p,np.repeat(hb[None],len(p[0]),0),grup='migfer');cenekayis('kanvas',grup='migfer')
 if tip=='heavy':
     p=kask('migfer_gri',ry=.152,rx=.114,rz=.140,c=np.array([0,.860,.046]),brim=(.016,.018,.024),alcak=(.012,.088,.100));ek('kasksert','migfer_gri',*p,np.repeat(hb[None],len(p[0]),0))
+def kep(mat,prof,n=80,on=.0,kiv_=1.,grup='kep',cy=.862,sip=(62,.052,.020),sipmat=None,ad='bere'):
+    """kumaş şapka ve siperliği. prof: (dış, boy); on: önün yükselmesi; sip: (yarım açı, çıkıntı, iniş)"""
+    c=np.array([0,cy,.052]);th=np.linspace(0,2*np.pi,n,endpoint=False);Yh=Yuzey();Yh.ekle(P,BT,W);rb=isinR(c,(0,1,.10),r0=.2,Yz=Yh,yum=10);R0=np.array([rb(a) for a in th]);e=np.stack([np.sin(th),0*th,np.cos(th)],1);G=[]
+    for i,(o,b) in enumerate(prof):
+        u=i/len(prof);rad=np.maximum(R0+o,.003);kv=kiv_*(.0016*np.sin(th*5+1+b*30)+.0010*np.sin(th*9+2.1))*min(1,max(0,b*28));q=c+e*(rad+kv)[:,None];q[:,1]+=b+on*np.clip(np.cos(th),0,1)**1.5*np.clip(b/.05,0,1)*np.clip(rad/.09,0,1)+.012*np.cos(th)+kv;G.append(q)
+    G=np.array(G)
+    for i in range(3,len(G)):
+        for j in range(n):
+            h=beden.find_nearest(Vector(G[i,j]));m_=np.array(h[1]);d=(G[i,j]-np.array(h[0]))@m_
+            if d<.006:G[i,j]+=m_*(.006-d)
+    l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(G,axis=0),axis=2).mean(1))];t2=np.linspace(0,2*np.pi,n+1);LL=l[-1]-l;U=np.stack([np.sin(t2)[None]*LL[:,None],np.cos(t2)[None]*LL[:,None]],-1);p=cevir(izgara(G,U,True),lambda q:n1(q-c));ek(ad,mat,*p,np.repeat(hb[None],len(p[0]),0),grup=grup)
+    if sip:
+        A_,cik,ini=sip;a=np.radians(np.linspace(-A_,A_,34));k=np.cos(a/np.radians(A_)*np.pi/2)**.62;R1=np.array([rb(x) for x in a]);G=[]
+        for t_,dy in((0,.001),(.25,.001),(.55,.0008),(.85,.0006),(1,0),(1.005,-.0012),(.97,-.0022),(.5,-.0022),(0,-.0022)):
+            r1=R1+.004+cik*k*t_;q=c+np.stack([np.sin(a)*r1,np.full(34,-.008+dy)-ini*t_**1.4*k-.010*(1-np.cos(a))*t_*0+.012*np.cos(a),np.cos(a)*r1],1);G.append(q)
+        G=np.array(G);U=np.stack([np.broadcast_to(a*.1,(9,34)),np.broadcast_to(np.array([0,.012,.026,.04,.048,.049,.051,.075,.10])[:,None],(9,34))],-1);p=cevir(izgara(G,U),lambda q:np.where((q[:,1]>c[1]-.1)[:,None],[0,1.,0],0));tt=p[0].reshape(9,34,3);nn=np.cross(tt[1,17]-tt[0,17],tt[0,18]-tt[0,17]);f0=p[1][33*0+16];t3=p[0][f0];nn=np.cross(t3[1]-t3[0],t3[2]-t3[0]);p=p if nn[1]>0 else (p[0],p[1][:,::-1].copy(),p[2][:,::-1].copy());ek('siperlik',sipmat or mat,*p,np.repeat(hb[None],len(p[0]),0),grup=grup)
+    return c,rb
+if tip=='al':
+    p=kask('migfer_feld',ry=.148,rx=.114,rz=.140,c=np.array([0,.858,.050]),brim=(.022,.006,.014),alcak=(.004,.070,.082));ek('migfer','migfer_feld',*p,np.repeat(hb[None],len(p[0]),0),grup='migfer');cenekayis('deri_siyah',grup='migfer')
+    kep(UNI,[(.002,-.014),(.0055,-.014),(.0075,-.010),(.0080,.010),(.0082,.030),(.0078,.0345),(.0040,.0350),(.0045,.050),(.0040,.066),(.000,.076),(-.010,.0785),(-.030,.0765),(-.060,.073),(-.092,.072)],on=.010,sip=(60,.058,.022))
+    c,rb=kep(UNI,[(.002,-.014),(.0055,-.014),(.0065,-.010),(.0065,.022),(.0072,.024),(.0085,.026),(.016,.036),(.027,.050),(.034,.060),(.0345,.0645),(.030,.069),(.010,.0735),(-.030,.074),(-.092,.072)],on=.024,kiv_=.6,grup='subay',sip=(58,.046,.030),sipmat='rugan')
+    a=np.radians(np.linspace(-62,62,40));q=boru([c+[np.sin(x)*(rb(x)+.011),.002+.012*np.cos(x)-.004*np.cos(x*1.4),np.cos(x)*(rb(x)+.011)] for x in a],.0030,8);ek('kordon','sirma',*q,np.repeat(hb[None],len(q[0]),0),grup='subay')
+if tip=='ja':
+    p=kask('migfer_ja',ry=.152,rx=.110,rz=.134,c=np.array([0,.862,.050]),brim=(.013,.013,.013),alcak=(.026,.036,.040));ek('migfer','migfer_ja',*p,np.repeat(hb[None],len(p[0]),0),grup='migfer');cenekayis('kanvas',grup='migfer')
+    c,rb=kep(UNI,[(.002,-.014),(.0055,-.014),(.0065,-.010),(.0065,.012),(.0060,.040),(.0045,.060),(.000,.070),(-.010,.0735),(-.030,.0725),(-.060,.071),(-.092,.071)],on=.006,sip=(56,.044,.018),sipmat='deri_kahve')
+    for i in range(4): # ense örtüsü: dört sarkan şerit
+        a=np.radians(np.linspace(104+i*39,104+i*39+37,12));G=[]
+        for t in np.linspace(0,1,14):
+            r1=np.array([rb(x) for x in a])*(1-.10*t)+.009+.022*t+.004*np.sin(t*7+i*1.7)*t;G.append(c+np.stack([np.sin(a)*r1,-.004-.165*t+.012*np.cos(a),np.cos(a)*r1-.012*t+.02*t*t],1))
+        G=np.array(G);yon=np.stack([np.sin(a),0*a,np.cos(a)],1);G=np.concatenate([G,G[-1:]-yon*.002,G[::-1]-yon*.0022]);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(G,axis=0),axis=2).mean(1))];U=np.stack([np.broadcast_to(a*.1,(len(G),12)),np.broadcast_to(l[:,None],(len(G),12))],-1);p=cevir(izgara(G,U),lambda q:0*q);t3=p[0][p[1][5]];nn=np.cross(t3[1]-t3[0],t3[2]-t3[0]);p=p if nn@(t3[0]-c)>0 else (p[0],p[1][:,::-1].copy(),p[2][:,::-1].copy());t=np.clip((c[1]-p[0][:,1])/.17,0,1);w_=np.zeros((len(p[0]),21));w_[:,IX['head']]=1-.6*t;w_[:,IX['neck']]=.6*t;ek('ense',UNI,*p,w_,grup='kep')
 if tip=='boss': # bere: sağa yatık kumaş, deri bant, arma
     c=np.array([0,.862,.052]);n=80;th=np.linspace(0,2*np.pi,n,endpoint=False);Yh=Yuzey();Yh.ekle(P,BT,W);rb=isinR(c,(0,1,.10),r0=.2,Yz=Yh,yum=8);R0=np.array([rb(a) for a in th]);e=np.stack([np.sin(th),0*th,np.cos(th)],1);G=[]
     prof=[(.002,-.010,0),(.0055,-.010,0),(.0065,-.002,0),(.0062,.012,0),(.0075,.016,.05),(.014,.022,.25),(.021,.031,.5),(.023,.042,.75),(.017,.052,.92),(.004,.060,1),(-.018,.066,1),(-.042,.069,1),(-.066,.071,1),(-.088,.072,1)]

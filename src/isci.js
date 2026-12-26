@@ -4,8 +4,21 @@ import { reduce } from './sade.js';
 const files = new Map();
 const bytes = Uint8Array.fromBase64 ? s => Uint8Array.fromBase64(s) : s => { const b = atob(s), n = b.length, o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = b.charCodeAt(i); return o; };
 async function get(url) { const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); return r; }
+/** blender/sikistir.py'nin tersi: bayt düzlemleri -> farkların toplamı -> köşe verisi */
+export function ac(z, { kod, byteLength }) {
+  const buf = new ArrayBuffer(byteLength), U = new Uint8Array(buf); let p = 0;
+  for (const [t, o, n, c, w, lo, k] of kod) {
+    if (t == 'f') { for (let q = 0; q < c; q++) for (let r = 0; r < w; r++) for (let i = 0, d = o + q * w + r, s = w * c; i < n; i++, d += s) U[d] = z[p++]; continue; }
+    const A = t == 'q' ? new Float32Array(buf, o, n * c) : w == 1 ? new Uint8Array(buf, o, n * c) : w == 2 ? new Uint16Array(buf, o, n * c) : new Uint32Array(buf, o, n * c);
+    for (let q = 0; q < c; q++, p += n * w) for (let i = 0, a = 0; i < n; i++) {
+      if (w == 1) a = a + z[p + i] & 255; else { let v = z[p + i] | z[p + n + i] << 8; if (w == 4) v |= z[p + 2 * n + i] << 16 | z[p + 3 * n + i] << 24; v = v >>> 1 ^ -(v & 1); a = w == 2 ? a + v & 65535 : a + v >>> 0; }
+      A[i * c + q] = t == 'q' ? lo[q] + a * k[q] : a;
+    }
+  }
+  return U;
+}
 export function toGLB(j) {
-  const B = j.buffers[0], bin = B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; j.buffers[0].byteLength = bin.length;
+  const B = j.buffers[0], bin = B.d ? ac(unzlibSync(bytes(B.d)), B) : B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; delete B.d; delete B.kod; j.buffers[0].byteLength = bin.length;
   const tx = new TextEncoder().encode(JSON.stringify(j)), a = tx.length + 3 & ~3, b = bin.length + 3 & ~3, out = new Uint8Array(28 + a + b), v = new DataView(out.buffer);
   v.setUint32(0, 0x46546C67, true); v.setUint32(4, 2, true); v.setUint32(8, out.length, true);
   v.setUint32(12, a, true); v.setUint32(16, 0x4E4F534A, true); out.fill(32, 20, 20 + a); out.set(tx, 20);
@@ -20,7 +33,7 @@ function head(b) {
 }
 export const JOB = {
   /** model: açılmış GLB, dokularının adları ve gömülü ışık haritası */
-  async model(url) { const j = await (await get(url)).json(), isik = j.isik; delete j.isik; const maps = (j.images ?? []).map(i => i.uri); return { glb: toGLB(j), maps, isik }; },
+  async model(url) { const [, ad] = url.split('#'), J = await (await get(url)).json(), j = ad ? J[ad] : J, isik = j.isik; delete j.isik; const maps = (j.images ?? []).map(i => i.uri); return { glb: toGLB(j), maps, isik }; },
   /** uzaktan görünecek sade kopya */
   sade: (key, d, frac) => reduce(d, frac),
   /** dokuyu indirir, çözmeden tutar */

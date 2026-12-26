@@ -24,6 +24,9 @@ TIP={
  'heavy':{**ORT,'macrodetails/universal-male-young-maxmuscle-averageweight':.75,'macrodetails/universal-male-young-maxmuscle-maxweight':.25,'head/head-square':.5},
  'boss':{**ORT,'macrodetails/universal-male-young-maxmuscle-averageweight':1.,'head/head-square':.55,'head/head-age-incr':1.1,E_+'eyebrows-left-down':.6,E_+'eyebrows-right-down':.6,E_+'mouth-compression':.45,E_+'eye-left-opened-up':.35,E_+'eye-right-opened-up':.35,'chin/chin-width-incr':.6,'chin/chin-prominent-incr':.5,'cheek/l-cheek-bones-incr':.6,'cheek/r-cheek-bones-incr':.6,'nose/nose-scale-horiz-incr':.3},
 }
+GOVDE_={k:v for k,v in TIP['gunner'].items() if k.startswith('macro')}
+TIP['al']={**GOVDE_,'head/head-rectangular':.5,'head/head-age-incr':.6,E_+'eyebrows-left-down':.5,E_+'eyebrows-right-down':.5,E_+'mouth-compression':.35,E_+'eye-left-opened-up':.35,E_+'eye-right-opened-up':.35,'chin/chin-prominent-incr':.35,'cheek/l-cheek-bones-incr':.4,'cheek/r-cheek-bones-incr':.4}
+TIP['ja']={**GOVDE_,'head/head-oval':.4,'head/head-age-incr':.35,E_+'eyebrows-left-down':.4,E_+'eyebrows-right-down':.4,E_+'mouth-compression':.3,E_+'eye-left-opened-up':.25,E_+'eye-right-opened-up':.25}
 NAMES=['hips','spine','chest','neck','head']+[b+k for k in 'LR' for b in('clav','ua','fa','hand','th','sh','ft','toe')]
 PAR={'hips':None,'spine':'hips','chest':'spine','neck':'chest','head':'neck'}
 for k in 'LR':PAR.update({'clav'+k:'chest','ua'+k:'clav'+k,'fa'+k:'ua'+k,'hand'+k:'fa'+k,'th'+k:'hips','sh'+k:'th'+k,'ft'+k:'sh'+k,'toe'+k:'ft'+k})
@@ -56,6 +59,8 @@ def govde(tip,kavra=True):
     for k,w in TIP[tip].items():
         if os.path.exists(D+'targets/'+k+'.target'):P+=w*tgt(k,len(V))
         else:print('yok',k)
+    if tip=='ja': # yalnızca baş: beden aynı kalsın ki giysi otursun
+        d=tgt('macrodetails/asian-male-young',len(V))-tgt('macrodetails/caucasian-male-young',len(V));y=P[:,1]/10;t=np.clip((y-.66)/.05,0,1)[:,None];h=y>.75;P+=(d-d[h].mean(0))*t*.9
     if tip!='heavy':
         for k,w in(('nose/nose-scale-depth-decr',.75),('nose/nose-scale-vert-decr',.25),('nose/nose-point-up',.2)):P+=w*tgt(k,len(V))
     P/=10;sk=json.load(open(D+'rigs/default.mhskel'));wt=json.load(open(D+'rigs/default_weights.mhw'))['weights'];J={k:P[v].mean(0) for k,v in sk['joints'].items()};B=sk['bones']
