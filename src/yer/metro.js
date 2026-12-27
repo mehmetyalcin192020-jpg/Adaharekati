@@ -1,5 +1,6 @@
 /* 9. Berlin metrosu, 1945 */
 import { lerp, sm } from '../world.js';
+import { dis, ic } from './metro_olay.js';
 
 const SARI = 0xe8dcc8, PI = Math.PI, v0 = () => 0, dip = () => 0, S = { side: [dip, dip], verge: v0, rough: 0, roofed: true };
 /** istasyon salonu: sol hat çukuru, sağ peron, sütunlar, tonoz */
@@ -16,31 +17,35 @@ const lamba = (a, b, K, W, w, y, o = {}) => { for (let s = a + 5, g = 1; s < b; 
 const sip = (K, W, w) => [(s, g) => K.torba(s, g * (w - 1.5), 0, 1), (s, g) => K.kutular(s, g * (w - 1.3), 2, 1.1), (s, g) => K.beton(s, g * (w - 1.1), 0, 1), (s, g) => K.varil(s, g * (w - .9), 3), (s, g) => K.sandik(s, g * (w - 1.1), PI / 2), (s, g) => K.makara(s, g * (w - 1.1))];
 export default {
   name: 'Berlin Metrosu', tarih: 'Nisan–Mayıs 1945', yer: 'Berlin, Almanya', ordu: 'sov', dusman: 'al',
-  desc: 'Yukarıda şehir yanıyor, savaş tünellere indi. Stadtmitte’den güneye ilerle, istasyonları tek tek temizle.',
-  models: ['metro', 'torba', 'makara', 'lamba2', 'lamba3', 'lamba', 'tank', 'panzer4', 'kamyon', 'araba'], texs: ['badana', 'beton', 'cakilz', 'bduvar', 'siva', 'tahta', 'pas', 'sac', 'tas', 'ftugla', 'tugla', 'oluklu', 'camur', 'cuval', 'kiremit', 'asfalt', 'parke'],
+  desc: 'Yukarıda şehir yanıyor, kanalın suyu tünellere iniyor. Barikatı yar, Stadtmitte’den güneye geç, su yükselmeden yüzeye çık.',
+  son_yazi: 'Tünelleri su bastı. Kimin patlattığı ve kaç kişinin öldüğü bugün de tartışılıyor. (Çöken yaya köprüsü, su perdesi ve tüneldeki uzun çatışma oyun için kurgulandı.)',
+  models: ['metro', 'torba', 'makara', 'lamba2', 'lamba3', 'lamba', 'tank', 'panzer4', 'kamyon', 'araba', 'gorev', 'gorev2', 'tavanyik'], texs: ['badana', 'beton', 'cakilz', 'bduvar', 'siva', 'tahta', 'pas', 'sac', 'tas', 'ftugla', 'tugla', 'oluklu', 'camur', 'cuval', 'kiremit', 'asfalt', 'parke'],
   sky: 'gece', skySun: .78, az: -90, el: 70, noSun: true, skyGain: .5, skyTint: [.8, .9, 1], haze: [.035, .04, .042], sun: 0xffffff, disc: 0, int: 0, hemi: 1.5, hemiC: [.55, .6, .62], env: 2.6, bounce: .8, sand: 0x5a564e, fog: [14, 125], exp: 1.5, sat: 1, con: 1.02, vig: .46, bloom: .3, dust: [.4, .38, .35], weather: 'toz', surf: 'rock', lamps: true, view: 130, wet: .15, grime: .7, out: [.5, 1.5],
   ground: { a: 'cakilz', b: 'beton', c: 'bduvar', ca: 0x8a827a, cb: 0x9a958c, sa: 2.6, sb: 3, sc: 3, puddle: .7 }, side: [dip, dip], verge: v0, bump: .06, 
   bolge: [
-    { ad: 'Friedrichstraße', ana: 'Yıkık apartman', gir: 'Yıkık apartmana gir', ic: 'Katlardan dolan, apartmanı temizle', cik: 'Bodrumdan hat çukuruna çık', cokme: true, len: 235, turns: [[50, 24], [60, -26]], side: [dip, dip], set: 0, cephe: true, yollar: [[44, 106, 1, 3.4, 0, 'duvar'], [138, 206, -1, 3.4, 0, 'torba']],
+    { ad: 'Friedrichstraße', disSahne: dis[0], icSahne: ic[0], ana: 'Yıkık apartman', gir: 'Yıkık apartmana gir', ic: 'Katlardan dolan, apartmanı temizle', cik: 'Bodrumdan hat çukuruna çık', cokme: true, len: 235, turns: [[50, 24], [60, -26]], side: [dip, dip], set: 0, cephe: true, yollar: [[44, 106, 1, 3.4, 0, 'duvar'], [138, 206, -1, 3.4, 0, 'torba']],
       zones: [['cadde', 235, { name: 'Friedrichstraße', w: 13, rough: .8, verge: v0 }]] },
-    { ad: 'Açık hat çukuru', ana: 'Stadtmitte istasyonu', gir: 'İstasyona gir', ic: 'Gişe katından perona in', cik: 'Peron ucundan tünele gir', len: 235, turns: [[50, -26], [60, 26]], side: [cukurda, cukurda], set: 5, yollar: [[40, 104, -1, 3.2, 1.2, 'torba'], [138, 206, 1, 3.2, 0, 'konteyner']],
+    { ad: 'Açık hat çukuru', disSahne: dis[1], icSahne: ic[1], ana: 'Stadtmitte istasyonu', gir: 'İstasyona gir', ic: 'Gişe katından perona in', cik: 'Peron ucundan tünele gir', len: 235, turns: [[50, -26], [60, 26]], side: [cukurda, cukurda], set: 5, yollar: [[40, 104, -1, 3.2, 1.2, 'torba'], [138, 206, 1, 3.2, 0, 'konteyner']],
       zones: [['cukur', 235, { name: 'Açık hat çukuru', w: 8, rough: .4, verge: v0 }]] },
-    { ad: 'Güney tüneli', ana: 'Hallesches Tor çıkış binası', gir: 'Çıkış binasına gir', ic: 'Kat kat yukarı çık', cik: 'Dama çık, gökyüzüne ulaş', len: 240, turns: [[55, 26], [60, -26]], set: 9.5,
+    { ad: 'Güney tüneli', disSahne: dis[2], icSahne: ic[2], ana: 'Hallesches Tor çıkış binası', gir: 'Çıkış binasına gir', ic: 'Kat kat yukarı çık', cik: 'Dama çık, gökyüzüne ulaş', len: 240, turns: [[55, 26], [60, -26]], set: 9.5,
       zones: [['hat', 80, { name: 'Güney tüneli', w: 3.4, ...S }], ['cokuk', 60, { name: 'Çökmüş bölüm', w: 5.2, ...S }], ['ist', 100, { name: 'Hallesches Tor istasyonu', w: 9, ...S, renk: 0x35608a }]] },
   ],
   build: {
     *cadde(a, b, K, W) {
+      W.hold(a + 121, a + 134, -14, 14); W.hold(a + 98, a + 122, -7, 7);
       yield* sira(a, b, K, W); K.siperler(a + 12, b - 10, 12, [(s, l, r) => K.torba(s, l, r, 2), (s, l) => K.kirik(s, l, 0, 4, 1.7), (s, l, r) => K.beton(s, l, r, 2), (s, l) => K.yigin(s, l, 2.2, 1.4), (s, l) => { K.kirpi(s, l); K.kirpi(s + .4, l + 1.9); }, (s, l) => K.kutular(s, l)], { cift: 1 });
-      W.put('tank', a + 52, -5, { ry: .3 }); W.put('panzer4', a + 122, 5.6, { ry: 2.6, tint: 0x6a645c }); W.put('kamyon', a + 86, 6.4, { ry: .5, tint: 0x8a857c }); W.put('araba', a + 156, -5.4, { ry: 1.1 }); W.put('araba', a + 26, 6, { ry: .2 }); K.moloz(a + 122, 5, 5, 26, 'pas');
+      W.put('tank', a + 52, -5, { ry: .3 }); W.put('kamyon', a + 86, 6.4, { ry: .5, tint: 0x8a857c }); W.put('araba', a + 156, -5.4, { ry: 1.1 }); W.put('araba', a + 26, 6, { ry: .2 }); 
       for (const [d, l] of [[38, 8], [88, -8.6], [134, 2], [178, 7], [204, -7]]) K.atesli(a + d, l); for (let s = a + 18, g = 1; s < b; s += 27, g = -g) K.lamba(s, W.edges(s)[g > 0 ? 1 : 0] - g * .8, g, W.rnd() < .8, { c: 0xffb060 }); K.yonler(a + 14, -1, [['STADTMITTE', 1], ['BELLE-ALLIANCE-PLATZ', 1], ['UNTER DEN LINDEN', -1]], { zemin: '#e6e1d0', renk: '#1b2233' }); K.yan(a + 66, 1, 'LUFTSCHUTZRAUM', 'yon', { ok: 1, w: 1.8, h: .36 }); K.yan(a + 146, -1, 'ДО РЕЙХСТАГА|1,5 км', 'yol', { w: 1.7, h: .6 }); for (let s = a + 30; s < b - 20; s += 44) K.kablo(W.pos(s, W.edges(s)[0] - .3, 7), W.pos(s + 6, W.edges(s + 6)[1] + .3, 7.4), s, 1);
     },
     *cukur(a, b, K, W) {
+      W.hold(a + 112, a + 124, -8.5, 8.5); W.hold(a + 97, a + 103, 5, 8.5);
       K.ray(a + 14, b - 12, -3.4); K.ray(a + 14, b - 12, 2.2); for (const g of [0, 1]) { const q = g ? 1 : -1; W.sweep('beton', s => { const l = W.edges(s)[g] - q * .08; return [[l, -.5], [l, 5.45], [l + q * .9, 5.45]]; }, a, b, { step: 1, hard: true, flat: true, mat: { side: K.T.DoubleSide }, tint: 0xa8a298 }); for (let s = a + 6; s < b; s += 8) W.box('bduvar', s, W.edges(s)[g] + (g ? -.05 : .05), [.5, 5.4, .7], { col: false, tint: 0x98928a }); } yield* sira(a + 4, b - 6, K, W, { off: 3 });
-      for (const [d, l] of [[62, -3.4], [77, -3.4], [150, 2.2], [165, 2.2]]) W.put('metro', a + d, l, { sc: [1, 1.02, 1.62], y: .14, tint: SARI, ry: d == 165 ? .12 : 0 }); for (const d of [36, 118, 196]) { W.box('pas', a + d, 0, [18, .6, .5], { y: 5.1, col: false }); W.box('tahta', a + d + 1.2, 0, [18, .12, 1.9], { y: 5.6, col: false }); }
+      for (const [d, l] of [[62, -3.4], [77, -3.4], [150, 2.2], [165, 2.2]]) W.put('metro', a + d, l, { sc: [1, 1.02, 1.62], y: .14, tint: SARI, ry: d == 165 ? .12 : 0 }); for (const d of [36, 196]) { W.box('pas', a + d, 0, [18, .6, .5], { y: 5.1, col: false }); W.box('tahta', a + d + 1.2, 0, [18, .12, 1.9], { y: 5.6, col: false }); }
       K.siperler(a + 12, b - 10, 12, [(s, l, r) => K.torba(s, l, r, 2), (s, l) => K.kutular(s, l), (s, l) => K.beton(s, l, 0, 2), (s, l) => K.makara(s, l), (s, l) => K.varil(s, l, 4), (s, l) => K.yigin(s, l, 2, 1.3)]); for (let s = a + 14, g = 1; s < b; s += 22, g = -g) K.isik(s, W.edges(s)[g > 0 ? 1 : 0] - g * .4, 3.4, { c: 0xffc47a, r: 15, k: 15 }); K.atesli(a + 100, -4); K.atesli(a + 184, 4); K.yan(a + 16, 1, 'BAUSTELLE|U-BAHN', 'yasak', { w: 1.6, h: .6, ic: .8 });
     },
     ist: (a, b, K, W, z) => { istasyon(a, b, K, W, z.renk); { const ad = z.name.replace(' istasyonu', '').toUpperCase(), Y = W.base((a + b) / 2) + 3; for (let s = a + 22; s < b - 10; s += 27) for (const g of [-1, 1]) K.tabela(s, g * 8.98, ad, { ry: -g * PI / 2, abs: Y, w: 1 + ad.length * .19, h: .6, direk: false, zemin: '#23365f', renk: '#f2efe4', cer: '#f2efe4' }); K.tabela(a + 30, 5, 'LUFTSCHUTZRAUM', { ry: 0, abs: Y + 1.5, w: 2.4, h: .4, direk: false, ok: 1, zemin: '#e8e2cf', renk: '#1c1a17' }); K.tabela(b - 26, 5, 'AUSGANG', { ry: 0, abs: Y + 1.5, w: 1.6, h: .4, direk: false, ok: 1, zemin: '#e8e2cf', renk: '#1c1a17' }); } const v = [[lerp(a, b, .42), 0], [lerp(a, b, .42) + 14, 0]]; for (const [s] of v) W.put('metro', s, -5.2, { sc: [1, 1.02, 1.68], y: .14, tint: SARI }); if (b > W.len - 5) { K.isik(W.len - 2, 0, 3, { c: 0x9fe0ff, r: 20, k: 30, glow: 4 }); } },
     hat(a, b, K, W) {
+      if (!a) W.hold(69, 80, -3.5, 3.5);
       K.tunel(a, b, 7, 5.2, { m: 'bduvar', yan: 2.2, kab: 5 }); K.ray(a, b, 0); lamba(a, b, K, W, 3.5, 2.7); K.pipe('duz', -3.3, 3.2, .1, a, b, { tint: 0x8a6a50 }); K.pipe('duz', -3.35, 2.9, .07, a, b, { tint: 0x6a7a70 }); K.pipe('duz', 3.35, 3.1, .08, a, b, { tint: 0x7a7a70 }); for (let s = a + 13, g = 1; s < b - 8; s += 13, g = -g) W.pick(sip(K, W, 3.4))(s, g);
       for (const k of [.3, .72]) { const s = lerp(a, b, k); W.hold(s - 8, s + 23, .5, 3.4); W.put('metro', s, -.9, { sc: [1, 1.02, 1.6], y: .14, ry: .1, tint: SARI }); W.put('metro', s + 14.4, -.7, { sc: [1, 1.02, 1.6], y: .14, ry: -.02, tint: SARI }); } for (let s = a + 24; s < b; s += 46) K.tabela(s, 3.36, 'NOTAUSGANG', { ry: -PI / 2, y: 1.8, w: 1.4, h: .34, direk: false, ok: 1, zemin: '#e8e2cf', renk: '#1d4a2c' });
     },
@@ -49,7 +54,7 @@ export default {
       for (let s = a + 12, g = 1; s < b - 5; s += 12, g = -g) W.pick([() => W.box('sac', s, g * 1.75, [1, 1.9, 1.5], { tint: 0x7a8a80 }), () => K.kutular(s, g * 1.6, 1, 1.2), () => K.varil(s, g * 1.7, 2), () => W.put('sandik1', s, g * 1.6, { sc: 1.7, ry: PI / 2 })])(); K.izgara(a + 40, a + 76, 0); K.izgara(a + 130, a + 168, 0);
     },
     cokuk(a, b, K, W) {
-      K.tunel(a, b, 10.8, 6.4, { m: 'bduvar', yan: 2.8, kab: 7, wob: .5 }); K.ray(a, a + 70, -1.6); K.ray(b - 60, b, -1.6); lamba(a, b, K, W, 5.3, 3, { p: .6 }); K.kapak(a, 10.8, 6.4, 1); K.kapak(b, 10.8, 6.4, -1); for (let s = a + 14, g = 1; s < b - 8; s += 12, g = -g) { W.pick([() => K.yigin(s, g * 2.6, 2.4, 1.7, 'bduvar'), () => K.yigin(s, g * 2.4, 2.6, 2.1, 'camur'), () => K.kirik(s, g * 2.4, 0, 4, 2, 'bduvar'), () => W.pick(sip(K, W, 4.6))(s, g)])(); if (W.rnd() < .5) W.box('bduvar', s + 4, -g * 3, [1.2, 5.4, .5], { rz: g * .55, ry: W.rr(-.4, .4), y: -.3, col: false, solid: true }); }
+      W.hold(98, 122, -5.4, 5.4); for (const [p, q] of [[a, 104], [116, b]]) K.tunel(p, q, 10.8, 6.4, { m: 'bduvar', yan: 2.8, kab: 7, wob: .5 }); /* 104-116 arası çökebilen tavan (metro_olay.js) */ for (const g of [-1, 1]) W.sweep('bduvar', [[g * 5.4, -.4], [g * 5.4, 3.2]], 104, 116, { mat: { side: K.T.DoubleSide }, flat: true, step: 1 }); K.ray(a, a + 70, -1.6); K.ray(b - 60, b, -1.6); lamba(a, b, K, W, 5.3, 3, { p: .6 }); K.kapak(a, 10.8, 6.4, 1); K.kapak(b, 10.8, 6.4, -1); for (let s = a + 14, g = 1; s < b - 8; s += 12, g = -g) { W.pick([() => K.yigin(s, g * 2.6, 2.4, 1.7, 'bduvar'), () => K.yigin(s, g * 2.4, 2.6, 2.1, 'camur'), () => K.kirik(s, g * 2.4, 0, 4, 2, 'bduvar'), () => W.pick(sip(K, W, 4.6))(s, g)])(); if (W.rnd() < .5) W.box('bduvar', s + 4, -g * 3, [1.2, 5.4, .5], { rz: g * .55, ry: W.rr(-.4, .4), y: -.3, col: false, solid: true }); }
       W.put('metro', a + 95, 3, { sc: [1, 1.02, 1.6], ry: .13, rz: .1, y: -.05, tint: SARI }); K.atesli(a + 60, -2); K.atesli(a + 150, 2.6); K.moloz(a + 100, 0, 5, 40, 'bduvar');
     },
     depo(a, b, K, W) {

@@ -142,7 +142,7 @@ export function updateEnemy(e, dt) {
   const g = e.g, S = e.sp, py = g.position.y;
   const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z, d = Math.hypot(dx, dz);
   e.flinch = Math.max(0, e.flinch - dt); e.flashT -= dt; e.cool -= dt; e.lame -= dt; e.stun -= dt; e.cry -= dt; e.body.bleed(dt); e.body.flash(e.flashT > 0 ? .05 : 0);
-  if ((e.seeT -= dt) <= 0) { e.seeT = .12; e.sees = d < e.reach + 8 && canSee(new THREE.Vector3(g.position.x, py + 1.5 * e.s, g.position.z), camera.position); }
+  if ((e.seeT -= dt) <= 0) { e.seeT = .12; e.sees = !e.squad?.baris && d < e.reach + 8 && canSee(new THREE.Vector3(g.position.x, py + 1.5 * e.s, g.position.z), camera.position); }
   const sees = e.sees; think(e, dt, dx, dz, d, sees, OUT); const mx = OUT.x, mz = OUT.z;
   const go = e.flinch <= 0 && (mx || mz), sp = go ? e.t.speed * (1 + (e.diff - 1) * .25) * (e.lame > 0 ? .45 : 1) * (e.stun > 0 ? e.kneel ? 0 : .3 : 1) : 0; e.vel.lerp(T1.set(mx * sp, 0, mz * sp), Math.min(1, dt * 12)); g.position.addScaledVector(T1.set(mx * sp, 0, mz * sp), dt);
   if (e.kv.lengthSq() > .01) { g.position.addScaledVector(e.kv, dt); e.kv.multiplyScalar(Math.exp(-dt * 9)); }

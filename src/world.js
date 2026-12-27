@@ -92,16 +92,16 @@ const ISIK = 'uniform sampler2D lmT;uniform float lmK;varying vec2 vLu;varying v
         reflectedLight.directSpecular+=E*F0*min(a2/(3.14159*dd*dd),14.)*.25*step(0.,dot(ng,D));
         reflectedLight.indirectSpecular+=E*F0*.10*(1.-roughnessFactor*.6);}`;
 let lampy = false; // bu mekânda lamba ışığı pişiyor mu
-/** Bütün mekân malzemelerinin ortak eki: kir, kar, ıslaklık ve köşelere pişmiş lamba ışığı */
+/** Bütün mekân malzemelerinin ortak eki: kir, kar, ıslaklık ve köşelere pişmiş lamba ışığı. userData.yerel: kir deseni dünyaya değil nesneye bağlı (hareket edenler) */
 export function dress(mat, inst = false, ic = false, lm = null) {
-  const lamp = lampy || !!lm, deep = !LOW && mat.userData.deep, ay = !LOW && !inst && mat.map && AY[mat.userData.doku], wall = !LOW && !mat.transparent && mat.userData.wall || 0, key = `dunya${+lamp}${+inst}${deep ? 'k' : ''}${wall || ''}${lm ? 'ih' : ''}${ay ? 'a' : ''}`; mat.onBeforeCompile = s => {
+  const lamp = lampy || !!lm, deep = !LOW && mat.userData.deep, ay = !LOW && !inst && mat.map && AY[mat.userData.doku], wall = !LOW && !mat.transparent && mat.userData.wall || 0, key = `dunya${+lamp}${+inst}${deep ? 'k' : ''}${wall || ''}${lm ? 'ih' : ''}${ay ? 'a' : ''}${mat.userData.yerel ? 'y' : ''}`; mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); if (ay) { s.uniforms.ayT = { value: tex.ayrinti }; s.uniforms.ayS = { value: new THREE.Vector3(...ay) }; } if (ic) s.uniforms.snow = { value: 0 }; if (lm) { s.uniforms.lmT = { value: lm.t }; s.uniforms.lmK = { value: lm.k }; } const A = lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : '', B = lamp ? 'varying vec3 vL,vD;' : '';
     s.vertexShader = A + (lm ? 'attribute vec2 lu;attribute vec4 li;varying vec2 vLu;varying vec4 vLi;' : '') + 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
      {vec4 q=vec4(position,1.);
      #ifdef USE_INSTANCING
      q=instanceMatrix*q;
      #endif
-     vWp=(modelMatrix*q).xyz;}${lamp ? 'vL=aL;vD=aD;' : ''}${lm ? 'vLu=lu;vLi=li;' : ''}`);
+     vWp=${mat.userData.yerel ? 'q' : '(modelMatrix*q)'}.xyz;}${lamp ? 'vL=aL;vD=aD;' : ''}${lm ? 'vLu=lu;vLi=li;' : ''}`);
     s.fragmentShader = `uniform float snow,wet,grime;varying vec3 vWp;${B}${lm ? ISIK : ''}float sN,sK=0.,sR=0.,boyaR=0.;${ay ? 'uniform sampler2D ayT;uniform vec3 ayS;vec3 ayN=vec3(0.);' : ''}${wall ? '\n#define SIVA ' + (wall == 2 ? '1' : '0') + '\n#define BOYA ' + (wall == 3 ? '1' : '0') + '\n#define SAMAN ' + (wall == 4 ? '1' : '0') : ''}\n${N3}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
        {float g=nV(vWp.xz*.31+vWp.y*.53)*.6+nV(vWp.xy*1.1+vWp.z)*.4;diffuseColor.rgb*=1.-grime*(g-.35)*1.1;}${wall ? ESKI : ''}${ay ? AYR : ''}`)

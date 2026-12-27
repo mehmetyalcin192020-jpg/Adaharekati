@@ -29,6 +29,8 @@ export function* hazirBvh(o) { const g = o.geometry; if (!TREES.has(g)) TREES.se
 function info(o) {
   let f = INFO.get(o); if (f) return f; const g = o.geometry; g.boundingSphere ?? g.computeBoundingSphere(); const s = g.boundingSphere.clone().applyMatrix4(o.matrixWorld), m = o.matrixWorld; INFO.set(o, f = { x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius * s.radius, inv: m.clone().invert(), two: o.material.side == THREE.DoubleSide, flip: m.determinant() < 0 }); return f;
 }
+/** taşınan nesnenin yeni yeri okunsun */
+export const tazele = o => INFO.delete(o);
 /** o + d * t (0 < t < 1) doğru parçası ağaçtaki bir üçgeni kesiyor mu; two: arka yüzler de sayılır */
 function hit({ box, meta, tri, n }, ox, oy, oz, dx, dy, dz, two) {
   if (!n) return false; let sp = 0; stack[sp++] = 0; const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;

@@ -168,6 +168,13 @@ canvas{display:block;position:fixed;inset:0}
 #dirs b::before{content:"";position:absolute;left:-46px;top:-132px;width:92px;height:30px;border-top:7px solid #ff3a2e;border-radius:50%;filter:drop-shadow(0 0 4px #7a0000)}
 #hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 40px #e0231f;opacity:0}
 #gorev{position:absolute;left:0;right:0;top:calc(32px + env(safe-area-inset-top));text-align:center;font:600 15px 'Saira Semi Condensed',system-ui,sans-serif;color:#ffe2a8;text-shadow:0 1px 3px #000,0 0 6px #000;opacity:0;transition:opacity .3s}
+#sayac{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));text-align:center;font:400 clamp(30px,4.6vw,46px)/1 'Black Ops One',Impact,sans-serif;color:#ffe2a8;text-shadow:0 2px 6px #000,0 0 10px #000;font-variant-numeric:tabular-nums;opacity:0}
+#sayac.az{color:#ff5a44}
+#istem{position:absolute;left:50%;top:62%;display:flex;align-items:center;gap:10px;transform:translateX(-50%);padding:7px 16px 7px 8px;border-radius:30px;background:#0b0d0aa8;font:600 17px 'Saira Semi Condensed',system-ui,sans-serif;white-space:nowrap;opacity:0;transition:opacity .15s}
+#istem i{--p:0%;width:38px;height:38px;border-radius:50%;background:conic-gradient(#ffc861 var(--p),#ffffff2e 0);-webkit-mask:radial-gradient(circle,#0000 14px,#000 15px);mask:radial-gradient(circle,#0000 14px,#000 15px)}
+#istem b{position:absolute;left:8px;width:38px;text-align:center;font-weight:800}
+.film #hud>:not(#msg),.film #touch .tb:not(#bPause),.film #stick{visibility:hidden}
+.film #msg{top:auto;bottom:9%;font-size:clamp(18px,2.6vw,28px)}
 #isaret{position:absolute;left:0;top:0;width:0;height:0;color:#ffc861;opacity:0;pointer-events:none;will-change:transform}
 #isaret i{position:absolute;left:-8px;top:-8px;width:12px;height:12px;border:2px solid #12130f;background:currentColor;transform:rotate(45deg)}
 #isaret b{position:absolute;left:-40px;width:80px;top:13px;text-align:center;font:700 13px 'Saira Semi Condensed',system-ui,sans-serif;text-shadow:0 1px 2px #000,0 0 5px #000}
@@ -186,6 +193,7 @@ canvas{display:block;position:fixed;inset:0}
 #bNade{right:calc(130px + env(safe-area-inset-right));bottom:calc(186px + env(safe-area-inset-bottom))}
 #bDuck{right:calc(204px + env(safe-area-inset-right));bottom:calc(69px + env(safe-area-inset-bottom))}
 #bGun{right:calc(204px + env(safe-area-inset-right));bottom:calc(147px + env(safe-area-inset-bottom))}
+#bIsle{width:84px;height:84px;right:calc(262px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));background:#c98a14cc;border-color:#ffe2a8;font-size:14px;display:none}
 #bDuck.on{background:#ff6a2daa}
 #bPause{width:40px;height:40px;left:calc(184px + env(safe-area-inset-left));top:calc(20px + env(safe-area-inset-top))}
 

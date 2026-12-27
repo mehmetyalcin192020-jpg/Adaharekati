@@ -24,11 +24,17 @@ function isaret(S) {
   const h = S?.hedef, on = !!h && G.state == 'play'; put(gorevE, 'opacity', on ? 1 : 0); put(isE, 'opacity', on ? 1 : 0); if (!on) return; put(gorevE, 'textContent', S.gorev); put(isE, 'className', h.renk || ''); HV.set(h.x, h.y, h.z); const d = HV.distanceTo(camera.position); HV.project(camera); const arka = HV.z > 1, w = innerWidth, k = innerHeight; let x = HV.x * (arka ? -1 : 1), y = HV.y * (arka ? -1 : 1); const dis = arka || Math.abs(x) > .9 || Math.abs(y) > .8;
   if (dis) { const m = Math.max(Math.abs(x) / .9, Math.abs(y) / .72, 1e-3); x /= m; y /= m; } put(isE, 'transform', `translate(${((x * .5 + .5) * w).toFixed(1)}px,${((.5 - y * .5) * k).toFixed(1)}px)`); put(isM, 'textContent', Math.round(h.m ?? d) + ' m');
 }
+const istE = $('istem'), istP = istE.firstElementChild, istY = istE.lastElementChild, sayE = $('sayac'), isleB = $('bIsle'); let istP0 = -1;
+/** el sürülecek nesnenin yazısı ve ilerleme halkası, geri sayım, dokunmatikte TUT düğmesi */
+function gorevUI(Z) {
+  const t = G.state == 'play' ? Z?.istem : null, s = G.state == 'play' || G.state == 'pause' ? Z?.sayac ?? null : null; put(istE, 'opacity', t ? 1 : 0); put(isleB, 'display', t ? 'block' : 'none'); if (t) { put(istY, 'textContent', t.yazi); if (t.p != istP0) istP.style.setProperty('--p', (istP0 = t.p) * 100 + '%'); }
+  put(sayE, 'opacity', s == null ? 0 : 1); if (s != null) { put(sayE, 'textContent', `${s / 60 | 0}:${String(Math.ceil(s) % 60).padStart(2, '0')}`.replace(/^(\d):00$/, (m, d) => Math.ceil(s) == 60 ? '1:00' : m)); put(sayE, 'className', s < 10 ? 'az' : ''); }
+}
 export function updateHud(dt) {
   const alive = G.enemies.filter(e => !e.dead), boss = alive.find(e => e.type == 'boss');
-  if (G.story) { const S = G.story; put(topE, 'textContent', `Bölge ${S.sira + 1} / ${S.pay.length}: ${S.ad} · Kalan düşman ${S.squad.left} / ${S.squad.total}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
+  if (G.story) { const S = G.story; put(topE, 'textContent', `Bölge ${S.sira + 1} / ${S.pay.length}: ${S.ad} · ` + (S.zincir ? `Görev ${Math.min(S.zincir.i + 1, S.zincir.n)} / ${S.zincir.n}` : `Kalan düşman ${S.squad.left} / ${S.squad.total}`) + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
   else put(topE, 'textContent', `Bölüm ${G.level + 1} · Dalga ${Math.max(G.wave, 1)}/3 · Düşman ${G.queue.length + alive.length} · Skor ${G.score}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : ''));
-  isaret(G.story);
+  isaret(G.story); gorevUI(G.story?.zincir);
   put(hpE, 'width', P.hp + '%'); put(hpE, 'background', P.hp < 35 ? '#ff4d3d' : '#5fe07a');
   put(ammoE, 'textContent', P.reload > 0 && !GUNS[P.wp].tek ? '…' : `${P.ammo} / ${GUNS[P.wp].mag}`); put(ammoE, 'className', P.ammo <= (GUNS[P.wp].tek ? 1 : 6) && P.reload <= 0 ? 'low' : ''); put(gunE, 'textContent', GUNS[P.wp].name);
 

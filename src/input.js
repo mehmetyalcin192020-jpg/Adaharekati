@@ -60,6 +60,7 @@ T.addEventListener('pointerdown',e=>{
  e.preventDefault();const id=e.target.id;
  if(id=='bPause'){pause();return;}if(id=='bAim'){P.aim=!P.aim;return;}if(id=='bReload'){reload();return;}if(id=='bGun'){swapGun();return;}if(id=='bNade'){throwNade();return;}if(id=='bDuck'){P.low=!P.low;return;}
  if(id=='bJump'){G.keys.Space=true;P.taps++;jumpId=e.pointerId;return;}
+ if(id=='bIsle'){G.keys.KeyE=true;isleId=e.pointerId;return;}
  try{T.setPointerCapture(e.pointerId);}catch(_){}
  if(id=='bFire'){P.fire=true;lookIds.set(e.pointerId,{x:e.clientX,y:e.clientY,fire:true});return;}
  if(e.clientX<innerWidth*.42&&moveId===null){moveId=e.pointerId;moveStart={x:e.clientX,y:e.clientY};}
@@ -70,7 +71,7 @@ T.addEventListener('pointermove',e=>{
   move.x=x;move.y=y;$('knob').style.transform=`translate(${x*34}px,${y*34}px)`;return;}
  const p=lookIds.get(e.pointerId);if(p){look(e.clientX-p.x,e.clientY-p.y,.006);p.x=e.clientX;p.y=e.clientY;}
 });
-let jumpId=null;
-function up(e){if(e.pointerId===jumpId){jumpId=null;G.keys.Space=false;}if(e.pointerId===moveId){moveId=null;move.x=move.y=0;$('knob').style.transform='';}
+let jumpId=null,isleId=null;
+function up(e){if(e.pointerId===jumpId){jumpId=null;G.keys.Space=false;}if(e.pointerId===isleId){isleId=null;G.keys.KeyE=false;}if(e.pointerId===moveId){moveId=null;move.x=move.y=0;$('knob').style.transform='';}
  if(lookIds.get(e.pointerId)?.fire)P.fire=false;lookIds.delete(e.pointerId);}
 T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);

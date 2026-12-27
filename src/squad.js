@@ -85,6 +85,8 @@ export class Squad {
     });
   }
   reset() { this.kills = 0; this.walk = WALK; this.far = 0; this.wait = []; this.hunt = false; this.last = null; this.used = []; this.fT = 0; for (const g of this.groups) g.left = [...g.all]; }
+  /** kayıt noktasından başlarken: geride kalan gruplar artık gelmez */
+  gec(s) { for (const g of this.groups) if (g.s < s + 12) { this.kills += g.left.length; g.left = []; } this.far = s; }
   /** henüz ölmemiş düşman sayısı (gelmemişler dahil) */
   get left() { return this.total - this.kills; }
   get gelecek() { return this.wait.length + this.groups.reduce((a, g) => a + g.left.length, 0); }
@@ -98,6 +100,8 @@ export class Squad {
     const bitti = !this.gelecek; this.hunt = bitti && bizim.length > 0 && (bizim.length < 3 || this.bina ? bizim.length < 3 : S.s > this.W.len - 26);
     if (!this.bina) for (const e of bizim) if (S.s - e.at.s > 60 && step > 0) { this.used = []; const p = this.place(e.type, S.s - 40); e.g.position.set(p.x, p.y, p.z); e.at = { s: p.s, l: p.l }; e.floors = null; brain(e, e.reach); } // çok geride kalan, arkadan yetişir
   }
+  /** sıradaki n grubu, oyuncunun nerede olduğuna bakmadan çevresine çağırır (savunma görevi). @returns gelen grup var mı */
+  dalga(c) { if (this.wait.length || G.enemies.filter(e => !e.dead).length > CAP / 2) return false; const g = this.groups.find(g => g.left.length); if (!g) return false; g.s = c; this.cagir(g); return true; }
   cagir(g) { this.wait = g.left.map(t => [g, t]); g.left = []; this.walk = 0; this.used = []; }
   koy(g, t) { const at = this.bina ? this.odaya(t, g.s) : this.place(t, g.s); spawn(t, this.diff, at, this.nav); const e = G.enemies.at(-1); e.group = g; e.squad = this; return e; }
   /** Oyuncu daha dışarıdayken ön pencerelere, balkona ve dama asker diker */

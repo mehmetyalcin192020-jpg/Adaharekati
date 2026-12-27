@@ -133,6 +133,24 @@ export const sfx = def({
     else { if (play('sand', g)) return; hiss(g, { dur: .12, f0: 1500, f1: 260, vol: .5 }); }
   },
   step(run) { const g = at(null, run ? .42 : .26, 0); if (play('step', g)) return; hiss(g, { dur: .1, type: 'bandpass', f0: rand(650, 950), f1: 300, q: .8, vol: .6, attack: .012 }); },
+  /* ---------- görevler ve olaylar ---------- */
+  gorev() { const g = at(null, .5, .15); osc(g, { f0: 520, dur: .09, vol: .2, type: 'triangle' }); osc(g, { f0: 780, dur: .16, vol: .2, type: 'triangle', delay: .1 }); },
+  /** nesneyle uğraşma: bez hışırtısı ve metal tıkırtı */
+  kur(pos) { const g = at(pos, 1.6, .06); for (let i = 0; i < 6; i++) { hiss(g, { dur: .12, type: 'bandpass', f0: rand(700, 1300), f1: 600, q: 1, vol: .22, delay: i * .3, attack: .03 }); click(g, rand(1400, 2600), .3, i * .3 + rand(.08, .2)); } },
+  kuruldu(pos) { const g = at(pos, 1.4, .1); click(g, 1500, .8); click(g, 2300, .7, .1); osc(g, { f0: 940, dur: .16, vol: .12, type: 'triangle', delay: .12 }); },
+  tik(az) { const g = at(null, .55, .05); click(g, az ? 3000 : 2100, .5); if (az) osc(g, { f0: 1250, dur: .07, vol: .16, type: 'square' }); },
+  /** bükülen çeliğin iniltisi */
+  inilti(pos, d = 2.4, v = 1) { const g = at(pos, 2.2 * v, .6); for (let i = 0; i < 4; i++) { const f = rand(60, 190); osc(g, { f0: f, f1: f * rand(.55, 1.5), dur: d * rand(.5, 1), vol: .16, type: 'sawtooth', delay: i * d * .16 }); } hiss(g, { dur: d, type: 'bandpass', f0: 340, f1: 170, q: 6, vol: .8, attack: .15 }); for (let i = 0; i < 5; i++) hiss(g, { dur: .3, type: 'bandpass', f0: rand(900, 2200), f1: 500, q: 9, vol: .22, delay: rand(0, d) }); },
+  /** geminin havuz kapağına çarpması: uzun gümbürtü ve yırtılan sac */
+  carpma(pos) { const g = at(pos, 5, .8); osc(g, { f0: 70, f1: 19, dur: 2.2, vol: 1 }); osc(g, { f0: 41, f1: 24, dur: 3, vol: .8, delay: .1 }); play('boom', g, .8, .55); hiss(g, { dur: 2.8, f0: 2400, f1: 90, vol: .8 }); for (let i = 0; i < 9; i++) hiss(g, { dur: rand(.2, .7), type: 'bandpass', f0: rand(600, 2600), f1: 350, q: 8, vol: .4, delay: .1 + i * .22 }); },
+  /** yıkılan duvar */
+  cokme(pos) { const g = at(pos, 4, .5); osc(g, { f0: 62, f1: 22, dur: 1.6, vol: .8, delay: .5 }); hiss(g, { dur: 3.6, f0: 1500, f1: 110, vol: .8, attack: .5 }); for (let i = 0; i < 12; i++) play('rock', g, rand(.3, .8), rand(.4, .8)); for (let i = 0; i < 9; i++) hiss(g, { dur: .2, f0: rand(700, 1900), f1: 200, vol: .5, delay: .5 + i * rand(.12, .3) }); },
+  /** basınçlı su */
+  su(pos, d = 1.2, v = 1) { const g = at(pos, 1.6 * v, .3); hiss(g, { dur: d, type: 'bandpass', f0: 1500, f1: 900, q: .5, vol: .5, attack: .2 }); hiss(g, { dur: d, f0: 420, f1: 260, vol: .6, attack: .2 }); },
+  /** gemi motoru: kısa vuruşlu uğultu, sürerken yinelenir */
+  makine(pos, v = 1) { const g = at(pos, 2.4 * v, .3); for (let i = 0; i < 3; i++) osc(g, { f0: 46, f1: 38, dur: .3, vol: .5, type: 'triangle', delay: i * .28 }); hiss(g, { dur: .95, f0: 260, f1: 180, vol: .5, attack: .2 }); },
+  duduk(pos) { const g = at(pos, 3, .7); for (const f of [233, 294, 349]) osc(g, { f0: f, f1: f * .985, dur: 1.7, vol: .12, type: 'sawtooth' }); hiss(g, { dur: 1.7, type: 'bandpass', f0: 1200, f1: 1000, q: .8, vol: .1, attack: .1 }); },
+  mors() { const g = at(null, .35, .05); [1, 1, 3, 1, 3, 3, 1].reduce((t, n) => { osc(g, { f0: 720, dur: n * .07, vol: .3, type: 'square', delay: t }); return t + n * .07 + .07; }, 0); },
   pin() { const g = at(null, 1, .05); click(g, 4200, .4); osc(g, { f0: 3100, f1: 2700, dur: .12, vol: .07, delay: .03 }); },
   toss() { hiss(at(null, .7, 0), { dur: .22, type: 'bandpass', f0: 500, f1: 1500, q: .9, vol: .6, attack: .06 }); click(at(null, .6, .05), 2600, .3, .05); },
   /** seken bomba @param v darbe 0..1 */

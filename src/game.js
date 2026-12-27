@@ -42,7 +42,7 @@ const buzz=ms=>{if(isTouch)try{navigator.vibrate?.(ms);}catch(e){}};
 export function hurt(d,src){
  if(G.state!='play')return;P.hp-=d*EASE.damage;P.hurt=1;P.since=0;P.shake=Math.max(P.shake,.16);sfx.hurt();buzz(35);
  if(src){const a=Math.atan2(src.x-camera.position.x,src.z-camera.position.z)-P.yaw;damageFrom(src);RC.punch.kick(-Math.cos(a)*.5);RC.tilt.kick(Math.sin(a)*.8);}
- if(P.hp<=0){P.hp=0;if(G.story){showMenu('dead','YARALANDIN','Bu bölgenin başından sürdürürsün. Temizlediğin bölgeler temiz kalır.','Sürdür');return;}saveBest();showMenu('dead','ŞEHİT DÜŞTÜN','Bu adayı yeniden deneyebilirsin. Skor sıfırdan başlar.','Bölümü tekrar oyna');}
+ if(P.hp<=0){P.hp=0;if(G.story){showMenu('dead','YARALANDIN',G.story.kayit?'Son kayıt noktasından sürdürürsün. Tamamladığın görevler sayılır.':'Bu bölgenin başından sürdürürsün. Temizlediğin bölgeler temiz kalır.','Sürdür');return;}saveBest();showMenu('dead','ŞEHİT DÜŞTÜN','Bu adayı yeniden deneyebilirsin. Skor sıfırdan başlar.','Bölümü tekrar oyna');}
 }
 export function saveBest(){G.best=Math.max(G.best,G.score);try{localStorage.setItem('adaBest',G.best);}catch(e){}}
 /* sağlık çantası: küçük askerî sandık, üstünde ve yanlarında yeşil zeminde beyaz artı */
@@ -148,10 +148,10 @@ export function play(){
 export function lock(){try{renderer.domElement.requestPointerLock()?.catch?.(()=>{});}catch(e){}}
 /* kontroller: [tuşlar, ne yaptığı] */
 const TIP='Kırmızı tüpler vurulunca patlar. Kafadan vuruş 2,5 kat hasar verir. Pompalı yakında çok güçlüdür, uzakta zayıflar. Hikâyede silahlar döneme göre değişir.',WASD=['W A S D','Yürü'],
- KEYS=[['V','Silah değiştir'],['Shift','Koş'],['Boşluk','Zıpla'],['2 × Boşluk','Jetpack, basılı tut: yavaş in'],['C','Basılı tut: nişan al'],['X','Çömel ya da kalk'],['G','El bombası'],['R','Doldur']],
+ KEYS=[['V','Silah değiştir'],['Shift','Koş'],['Boşluk','Zıpla'],['2 × Boşluk','Jetpack, basılı tut: yavaş in'],['C','Basılı tut: nişan al'],['X','Çömel ya da kalk'],['G','El bombası'],['E','Basılı tut: görev nesnesini kullan'],['R','Doldur']],
  HELP_DESK=[WASD,['Sol tık','Ateş'],...KEYS,['Esc','Duraklat']],
  HELP_EDGE=[WASD,['Trackpad','Parmağını gezdir: bak'],['Tıkla','Ateş'],...KEYS,['P','Duraklat']],
- HELP_TOUCH=[['Sol taraf','Sürükle: yürü'],['Sağ taraf','Sürükle: bak'],['ATEŞ','Basılıyken sürükleyip bakabilirsin'],['ZIPLA','Çift dokun: jetpack, basılı tut: yavaş in'],['NİŞAN','Nişan al ya da bırak'],['BOMBA','El bombası at'],['ÇÖMEL','Çömel ya da kalk'],['ŞARJÖR','Doldur'],['SİLAH','İki silah arasında geç']];
+ HELP_TOUCH=[['Sol taraf','Sürükle: yürü'],['Sağ taraf','Sürükle: bak'],['ATEŞ','Basılıyken sürükleyip bakabilirsin'],['ZIPLA','Çift dokun: jetpack, basılı tut: yavaş in'],['NİŞAN','Nişan al ya da bırak'],['BOMBA','El bombası at'],['ÇÖMEL','Çömel ya da kalk'],['ŞARJÖR','Doldur'],['TUT','Görev nesnesinin yanında çıkar: basılı tut'],['SİLAH','İki silah arasında geç']];
 function showHelp(rows,tip){$('mHelp').innerHTML=rows.map(([k,t])=>`<div><span>${(k==WASD[0]?k.split(' '):[k]).map(x=>`<kbd>${x}</kbd>`).join('')}</span> ${t}</div>`).join('')+`<p>${tip}</p>`;}
 /** Klavye-fare ve dokunmatik düzen arasında geçiş (yalnızca dokunmatik ekranlı cihazda) */
 export function setDesk(v){

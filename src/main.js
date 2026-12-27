@@ -42,7 +42,7 @@ function updatePlayer(dt) {
   P.moving = l > .15; P.sprint = P.moving && !P.aim && !!(K.ShiftLeft || (isTouch && G.move.y < -.95));
   P.lean = x;
   if (P.low && (P.sprint || P.air || P.taps)) P.low = false; P.duck += ((P.low ? 1 : 0) - P.duck) * (1 - Math.exp(-dt * 13));
-  const sp = (P.aim ? 3 : P.low ? 2.8 : P.sprint ? 8.5 : 5.5) * dt, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+  const sp = (P.aim ? 3 : P.low ? 2.8 : P.sprint ? 8.5 : 5.5) * (G.story?.yavas?.() ?? 1) * (P.isle ? .25 : 1) * dt, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
   const cam = camera.position, ox = cam.x, oz = cam.z, feet = P.y - 1.7;
   cam.x += (x * c + z * s) * sp; cam.z += (-x * s + z * c) * sp; collide(cam, .45, feet, 12 * dt);
   /* havada ya da bir şeyin üstündeyken engel, nesnenin gerçek yüzeyidir: alçaksa üstüne çıkılır, yüksekse durdurur */
@@ -69,7 +69,7 @@ function updatePlayer(dt) {
     P.vy = 0; P.air = false; P.jetUsed = false; P.jet = 0;
   } else { P.y = foot + 1.7; P.air = true; }
   if (P.moving && !P.air) { P.bob += sp * 1.7; if (P.bob > stepAt) { stepAt = P.bob + Math.PI; sfx.step(P.sprint); } }
-  P.cool -= dt; if (P.fire) shoot();
+  P.cool -= dt; if (P.fire && !P.isle) shoot();
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) loaded(); }
   if (P.swap > 0) { const a = P.swap; P.swap -= dt; if (a > SWAP / 2 && P.swap <= SWAP / 2) { P.wp = 1 - P.wp; P.cool = 0; } }
   P.since += dt; if (P.since > 5 && P.hp < 60) P.hp = Math.min(60, P.hp + 8 * dt);
@@ -88,6 +88,7 @@ function updateWave(dt) {
   }
 }
 function update(dt) {
+  if (G.story?.film) return; // kapanış filmi: oyuncu ve düşmanlar durur
   updatePlayer(dt); updateTubes(dt); updateNade(dt); G.story ? G.story.tick(dt) : updateWave(dt); if (G.state != 'play') return;
   G.stop = Math.max(0, G.stop - dt); G.slow = Math.max(0, G.slow - dt); const wdt = G.stop > 0 ? dt * .12 : G.slow > 0 ? dt * .3 : dt; // vuruş anı donması yalnızca düşmanları yavaşlatır
   G.enemies.forEach(e => { updateEnemy(e, wdt); if (e.dead) e.deadT += dt - wdt; }); // ceset süresi ağır çekimde uzamaz
@@ -106,7 +107,7 @@ function frame() {
   if (run) updateRecoil(dt); 
   camera.position.y = P.y - P.duck * .74 + (P.moving && !P.air ? Math.sin(P.bob * 2) * .035 : 0) + RC.punch.x * .25;
   RC.rattle *= Math.exp(-dt * 22); P.shake = Math.max(0, P.shake - dt * 1.1); const q = P.shake * .06, t = G.time;
-  camera.rotation.set(clamp(P.pitch + RC.p + RC.punch.x * .5 + Math.sin(t * 61) * q + rand(-1, 1) * RC.rattle, -1.5, 1.5), P.yaw + RC.y + Math.cos(t * 53) * q + rand(-1, 1) * RC.rattle * .7, RC.tilt.x * .5 + Math.sin(t * 47) * q * .6);
+  camera.rotation.set(clamp(P.pitch + RC.p + RC.punch.x * .5 + Math.sin(t * 61) * q + rand(-1, 1) * RC.rattle, -1.5, 1.5), P.yaw + RC.y + Math.cos(t * 53) * q + rand(-1, 1) * RC.rattle * .7, RC.tilt.x * .5 + Math.sin(t * 47) * q * .6 + (G.story?.egim ?? 0));
   const fov = P.aim && P.reload <= 0 ? 48 : P.jet > 0 ? 88 : P.sprint ? 79 : 75; baseFov += (fov - baseFov) * (1 - Math.exp(-dt * 14)); camera.fov = baseFov + RC.fov.x; camera.updateProjectionMatrix();
   P.kick = Math.max(0, P.kick - dt * 9);
   if (run) { updateGun(dt, { x: P.lookX, y: P.lookY }, wallDist); updateEffects(dt, renderer.domElement.height); }
