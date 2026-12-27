@@ -57,13 +57,15 @@ export async function loadAssets(onProgress, anisotropy = 4, onModel) {
 }
 /** Hikâye mekânının model ve dokuları (assets/story): gerekince indirilir, mekân değişince kullanılmayanlar bellekten atılır */
 const SDIR = './assets/story/', pack = new Map();
+/** birlikte yüklenen küçük modeller, silahlar ordu başına, tek dosyada (blender/paket.py) */
+const SILAH = { mp40: 'silah_al', kar98: 'silah_al', mg42: 'silah_al', type96: 'silah_ja', type99: 'silah_ja', type100: 'silah_ja', thompson: 'silah_abd', m1897: 'silah_abd', sten: 'silah_ing', enfield: 'silah_ing', ppsh: 'silah_sov', mosin: 'silah_sov', cam1: 'cam', cam2: 'cam' };
 export async function loadPack(names, texs, onProgress, anisotropy = 4) {
   const want = new Set([...names, ...texs]); for (const [n, drop] of pack) if (!want.has(n)) { drop(); pack.delete(n); }
   let done = 0; const list = [...want].filter(n => !pack.has(n)), tick = () => onProgress?.(++done / list.length); if (!list.length) onProgress?.(1);
   await Promise.all(list.map(async n => {
     if (texs.includes(n)) { await texture(SDIR + n + '.webp', t => { fit(t); if (!/_(normal|orm)$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; const gok = !n.startsWith('z_'); if (gok) t.wrapT = THREE.ClampToEdgeWrapping; tex[n] = send(t, gok ? 'ham' : /_normal$/.test(n) ? 'kabartma' : 'renk'); pack.set(n, () => { t.dispose(); delete tex[n]; }); }); }
-    else await model(SDIR + (boya(n.split(/_p|:/)[0].replace('kollar', 'kol'), n.split(':')[1]), /^(?!al|ja|kollar)\w+_p$/.test(n) ? 'silah_p.json#' + n.slice(0, -2) : n.split(':')[0] + '.gltf.json'), loader, async (g, im) => {
-      const k = n.split(':')[0]; models[k] = g.scene; if (im) { const x = await new THREE.TextureLoader().loadAsync('data:image/webp;base64,' + im); x.flipY = false; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; send(x, 'ham'); g.scene.userData.isik = x; } const T = mapsOf(g.scene); load(T, anisotropy); if (ROAD.test(n)) far(g.scene, YOL);
+    else await model(SDIR + (boya(n.split(/_p|:/)[0].replace('kollar', 'kol'), n.split(':')[1]), /^(?!al|ja|kollar)\w+_p$/.test(n) ? 'silah_p.json#' + n.slice(0, -2) : SILAH[n] ? `${SILAH[n]}.json#${n}` : n.split(':')[0] + '.gltf.json'), loader, async (g, im) => {
+      const k = n.split(':')[0]; models[k] = g.scene; if (im) { const u = URL.createObjectURL(im), x = await new THREE.TextureLoader().loadAsync(u); URL.revokeObjectURL(u); x.flipY = false; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; send(x, 'ham'); g.scene.userData.isik = x; } const T = mapsOf(g.scene); load(T, anisotropy); if (ROAD.test(n)) far(g.scene, YOL);
       pack.set(n, () => { for (const t of T.keys()) t.dispose(); models[k].userData.isik?.dispose(); models[k].traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); delete models[k]; });
     }); tick();
   })); await settled();

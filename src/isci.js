@@ -3,6 +3,8 @@ import { unzlibSync } from 'three/addons/libs/fflate.module.js';
 import { reduce } from './sade.js';
 const files = new Map();
 const bytes = Uint8Array.fromBase64 ? s => Uint8Array.fromBase64(s) : s => { const b = atob(s), n = b.length, o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = b.charCodeAt(i); return o; };
+/** blender/paket.py: 93 harflik alfabe, iki karakterde 13 bit */
+export const metin = (s, n) => { const o = new Uint8Array(n), h = c => c - 32 - (c > 34) - (c > 92); let b = 0, k = 0; for (let i = 0, p = 0; p < n; i += 2) { b = b << 13 | h(s.charCodeAt(i)) * 93 + h(s.charCodeAt(i + 1)); k += 13; while (k >= 8 && p < n) o[p++] = b >>> (k -= 8); b &= 255; } return o; };
 async function get(url) { const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status); return r; }
 /** blender/sikistir.py'nin tersi: bayt düzlemleri -> farkların toplamı -> köşe verisi */
 export function ac(z, { kod, byteLength }) {
@@ -18,7 +20,7 @@ export function ac(z, { kod, byteLength }) {
   return U;
 }
 export function toGLB(j) {
-  const B = j.buffers[0], bin = B.d ? ac(unzlibSync(bytes(B.d)), B) : B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; delete B.d; delete B.kod; j.buffers[0].byteLength = bin.length;
+  const B = j.buffers[0], bin = B.e ? ac(unzlibSync(metin(B.e, B.n)), B) : B.d ? ac(unzlibSync(bytes(B.d)), B) : B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; delete B.d; delete B.e; delete B.n; delete B.kod; j.buffers[0].byteLength = bin.length;
   const tx = new TextEncoder().encode(JSON.stringify(j)), a = tx.length + 3 & ~3, b = bin.length + 3 & ~3, out = new Uint8Array(28 + a + b), v = new DataView(out.buffer);
   v.setUint32(0, 0x46546C67, true); v.setUint32(4, 2, true); v.setUint32(8, out.length, true);
   v.setUint32(12, a, true); v.setUint32(16, 0x4E4F534A, true); out.fill(32, 20, 20 + a); out.set(tx, 20);
@@ -33,7 +35,7 @@ function head(b) {
 }
 export const JOB = {
   /** model: açılmış GLB, dokularının adları ve gömülü ışık haritası */
-  async model(url) { const [, ad] = url.split('#'), J = await (await get(url)).json(), j = ad ? J[ad] : J, isik = j.isik; delete j.isik; const maps = (j.images ?? []).map(i => i.uri); return { glb: toGLB(j), maps, isik }; },
+  async model(url) { const [, ad] = url.split('#'), J = await (await get(url)).json(), j = ad ? J[ad] : J, isik = j.isikE ? new Blob([metin(j.isikE, j.isikN)], { type: 'image/webp' }) : null; delete j.isikE; delete j.isikN; const maps = (j.images ?? []).map(i => i.uri); return { glb: toGLB(j), maps, isik }; },
   /** uzaktan görünecek sade kopya */
   sade: (key, d, frac) => reduce(d, frac),
   /** dokuyu indirir, çözmeden tutar */

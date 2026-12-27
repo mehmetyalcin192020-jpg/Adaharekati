@@ -49,3 +49,14 @@ Yazı tipleri (`src/fonts`): Saira Stencil One ve Saira Semi Condensed, Omnibus-
 - Poly Haven ve Mint modelleri (`blender/gelistir.py`): asıl yüksek ayrıntılı modelden yeniden çıkarıldı; gölge, kir ve kenar aşınması Cycles ile pişirilip dokulara işlendi. `agac`, `bitki`, `cali`, `kiyi` daha önce benzer yolla işlenmişti. `egrelti` (`blender/egrelti.py`) kemerlendi ve gölgelendi.
 - Askerler (`blender/asker`), tüfek, kollar ve el bombası (`blender/silah`), tank ve kamyon (`blender/arac`), bitkiler (`blender/bitki`).
 - Binaların iç ışığı (`blender/isik.py`): lamba, gök ve seken ışık Cycles ile pişirildi.
+
+## Tanıtım videoları
+
+`public/assets/video/yer0-9.mp4` bu proje için üretildi (`blender/video`). Oyun içi görüntü, model ya da mekân kullanılmadı.
+
+- Arazi, bina, araç, gemi, uçak, köprü, silah ve teçhizat: bu proje için modellendi.
+- Beden: MakeHuman (CC0). Hareket: Quaternius (CC0).
+- Doku, gökyüzü, bitki ve kaya: [Poly Haven](https://polyhaven.com), CC0: `aerial_grass_rock`, `aerial_mud_1`, `aerial_rocks_02`, `asphalt_02`, `bark_brown_02`, `bark_willow`, `barrel_03`, `brick_wall_006`, `broken_brick_wall`, `brown_mud_03`, `brown_mud_dry`, `castle_brick_07`, `clay_roof_tiles_02`, `coast_sand_rocks_02`, `cobblestone_floor_04`, `concrete_floor_worn_001`, `concrete_wall_008`, `corrugated_iron_03`, `dry_branches_medium_01`, `dry_ground_rocks`, `excavated_soil_wall`, `fir_tree_01`, `forrest_ground_01`, `jacaranda_tree`, `kiara_1_dawn`, `kloofendal_48d_partly_cloudy_puresky`, `kloofendal_overcast_puresky`, `long_white_tiles`, `namaqualand_boulder_02`, `namaqualand_boulder_03`, `namaqualand_boulder_05`, `overcast_soil_puresky`, `palm_bark`, `pine_bark`, `pine_tree_01`, `plaster_grey_04`, `qwantani_dawn_puresky`, `qwantani_night_puresky`, `red_brick_03`, `red_brick_plaster_patch_02`, `rock_07`, `rocky_trail`, `rubble`, `sand_03`, `shrub_02`, `shrub_04`, `snow_02`, `syferfontein_18d_clear_puresky`, `tree_small_02`, `withered_grass`, `wood_planks_dirt`, `wooden_crate_01`, `worn_plaster_wall`.
+- Duman, patlama, su, yağmur, kar ve bütün sesler: hesapla üretildi.
+- Yazı tipi: Oswald, SIL Open Font License 1.1.
+- Arşiv fotoğrafları yalnızca bakılarak not alındı, videolarda yer almaz (`blender/video/ARASTIRMA.md`).

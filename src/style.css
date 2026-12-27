@@ -195,3 +195,13 @@ canvas{display:block;position:fixed;inset:0}
 #giris i{margin:4px 0 8px;font-style:normal;font-weight:700;font-size:clamp(14px,1.5vw,17px);color:#ffb48f}
 #giris span{font-weight:500;font-size:clamp(14px,1.5vw,17px);line-height:1.35}
 #yerler small{padding:0 14px;font-size:15px;font-weight:700;color:#ffb48f}
+
+/* mekân tanıtım videosu */
+#tanitim{position:fixed;inset:0;z-index:40;background:#000;opacity:1;transition:opacity .38s linear;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#tanitim[hidden]{display:none}
+#tanitim.bitti{opacity:0}
+#tanitim video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s linear;pointer-events:none}
+#tanitim.basladi video{opacity:1}
+#tanitim p{position:absolute;margin:0;right:max(22px,env(safe-area-inset-right));color:#f2efe6;font:500 15px/1.3 'Saira Semi Condensed',system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6);pointer-events:none}
+#tanitimY{top:max(16px,env(safe-area-inset-top));opacity:.8;font-variant-numeric:tabular-nums}
+#tanitimG{bottom:max(16px,env(safe-area-inset-bottom));opacity:.9}

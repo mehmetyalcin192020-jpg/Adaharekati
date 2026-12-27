@@ -65,6 +65,7 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `asker/`: MakeHuman gövdesi, kumaş benzetimli giysi, teçhizat ve doku boyama. `silah/`: tüfek, pompalı (`pompali.py`, `pompaliboya.py`), eldivenli kollar, el bombası. `silah/ww2silah.py` ve `ww2boya.py`: dönem silahları, `kolww2.py`: dönem kolları. `arac/`: tank, kamyon ve dönem araçları (Sherman, Panzer IV, cip, 88'lik top, buharlı lokomotif, LCVP, Ju 52, Bf 109, Horsa, Campbeltown) ile Burma yapıları ve rıhtım vinci. `bitki/`: ağaç, çalı, çimen, eğrelti, kuru çam, kıyı kayası. Bunlar indirilen kaynakları `CALISMA` klasöründe arar.
 - `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
 - `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
+- `paket.py`: model dosyalarındaki ağ verisini metin olarak saklar ve silahları ordu başına tek dosyada toplar; indirme küçülür, veri aynı kalır. Açan taraf `src/isci.js`. `sikistir.py` adımından sonra çalıştırılır.
 - `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.
 
 ## Hikâye mekânları
@@ -89,5 +90,11 @@ Her mekân 1650 metrelik kıvrımlı bir koridor: yürüyerek (5,5 m/sn) yaklaş
 Düşman sayısı mekân başına sabittir (`total`: 56'dan 110'a). `plan()` bu sayıyı yol boyunca gruplara dağıtır; her grup oyuncu 46 metre yaklaşınca, yalnızca yürürken ve en az 8 metre yol aldıktan sonra gelir. Aynı anda en çok 10 (telefonda 6) düşman bulunur. Yaralanınca çevrede düşman yokken geçilen son noktaya dönülür: ölenler sayılmış kalır, kalanlar sıraya döner. Çıkış için hepsi temizlenmelidir.
 
 Yeni mekân: `src/yer/` içine bir dosya ekle (`zones`: bölgeler, `build`: her bölgenin yerleşimi), `src/places.js` listesine yaz, `public/assets/ui/` içine `yer<sıra>.webp`, `-k.webp` (1200 px) ve `-m.webp` (480 px) koy.
+
+### Tanıtım videoları
+
+Bir mekân seçilince `public/assets/video/yer<sıra-1>.mp4` tam ekran oynar (`src/tanitim.js`); mekân arkada yüklenir. Dokunma, tıklama ya da herhangi bir tuş videoyu geçer. Video açılamazsa oyun beklemeden sürer. Videolar 1080p, 24 kare/sn, 20 saniye, H.264 + AAC.
+
+Videolar `blender/video/` ile üretilir: `v<no>_sahne.py <parça>` anahtar kareleri çizer (Cycles), `v<no>_kurgu.py film` kamera hareketini, dumanı, yağmuru, suyu, izli mermileri, yazıları ve sesi ekleyip dosyayı kodlar. `v<no>_kurgu.py kare 60 200` deneme karesi verir. `ONIZ=1` sahneyi küçük ve hızlı çizer. Çalışma klasörü `CALISMA` değişkeniyle seçilir. Araştırma notları ve kaynaklar: `blender/video/ARASTIRMA.md`.
 
 Biten mekânlar tarayıcıda saklanır (`localStorage`, `adaHikaye`). Çömelme: `X`, dokunmatikte ÇÖMEL.
