@@ -1,0 +1,53 @@
+# main dalına her yüklemede oyunu derler ve GitHub Pages'e koyar
+name: Oyunu derle ve Pages'e koy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # Actions sekmesinden elle çalıştırmak için
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Çıktıyı denetle
+        run: |
+          test -s dist/index.html
+          for i in 0 1 2 3 4 5 6 7 8 9; do test -s "dist/assets/video/yer$i.mp4"; done
+          du -sh dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  yukle:
+    # Depo gizliyken ücretsiz planda Pages yoktur; o sırada yalnızca derleme sınanır
+    if: ${{ !github.event.repository.private }}
+    needs: derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - id: yayin
+        uses: actions/deploy-pages@v5

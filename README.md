@@ -98,3 +98,7 @@ Bir mekân seçilince `public/assets/video/yer<sıra-1>.mp4` tam ekran oynar (`s
 Videolar `blender/video/` ile üretilir: `v<no>_sahne.py <parça>` anahtar kareleri çizer (Cycles), `v<no>_kurgu.py film` kamera hareketini, dumanı, yağmuru, suyu, izli mermileri, yazıları ve sesi ekleyip dosyayı kodlar. `v<no>_kurgu.py kare 60 200` deneme karesi verir. `ONIZ=1` sahneyi küçük ve hızlı çizer. Çalışma klasörü `CALISMA` değişkeniyle seçilir. Araştırma notları ve kaynaklar: `blender/video/ARASTIRMA.md`.
 
 Biten mekânlar tarayıcıda saklanır (`localStorage`, `adaHikaye`). Çömelme: `X`, dokunmatikte ÇÖMEL.
+
+## GitHub Pages
+
+`main` dalına her yüklemede `.github/workflows/pages.yml` oyunu derleyip Pages'e koyar. Bir kez yapılacak ayar: depo açık olmalı, Settings > Pages > Source: **GitHub Actions**. Elle çalıştırmak için: Actions > "Oyunu derle ve Pages'e koy" > Run workflow.
