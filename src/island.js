@@ -7,7 +7,7 @@ import { seen, spheres, view } from './gorus.js';
 import { STAT } from './golge.js';
 import { prime } from './bvh.js';
 import { SEA_Y, setSea } from './sea.js';
-import { tex, part, models } from './assets.js';
+import { tex, part, models, gokyuzu } from './assets.js';
 import { buildTubes, nearTube } from './tubes.js';
 import { setLit } from './effects.js';
 import { foliageKit } from './foliage.js';
@@ -47,13 +47,13 @@ function shadeAll() {
   for (const g of K.grassG) each(g, .75, .30); for (const g of K.ferns) each(g, .55, .4); for (const [l, r, k] of [[K.trees, 1.5, .42], [K.herbs, .75, .5], [K.shrubs, .9, .32]]) for (const p of l) each(p[0].g, r, k);
   occT.needsUpdate = true;
 }
-const gU = { occ: { value: occT }, grass: { value: null }, grassN: { value: null }, sandT: { value: new THREE.Color() }, soilT: { value: new THREE.Color() }, seaY: { value: SEA_Y } };
+const gU = { occ: { value: occT }, grass: { value: null }, grassN: { value: null }, ayT: { value: null }, sandT: { value: new THREE.Color() }, soilT: { value: new THREE.Color() }, seaY: { value: SEA_Y } };
 let gMat;
 function groundMat() {
   if (gMat) return gMat; gMat = new THREE.MeshStandardMaterial({ map: tex.kum_renk, normalMap: tex.kum_normal, roughness: 1 });
   gMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, gU); s.vertexShader = 'attribute float aVeg;varying float vVeg;varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVeg=aVeg;vW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = `uniform sampler2D grass,grassN,occ;uniform vec3 sandT,soilT;uniform float seaY;varying float vVeg;varying vec3 vW;float gVeg,gWet;
+    s.fragmentShader = `uniform sampler2D grass,grassN,occ${LOW ? '' : ',ayT'};uniform vec3 sandT,soilT;uniform float seaY;varying float vVeg;varying vec3 vW;float gVeg,gWet;${LOW ? '' : 'vec2 ayK=vec2(0.),ayI=vec2(0.);'}
      vec2 rot(vec2 p){return mat2(.8,-.6,.6,.8)*p;}\n` + s.fragmentShader
       .replace('#include <map_fragment>', `vec2 p=vW.xz;float dd=length(vViewPosition),fr=smoothstep(6.,38.,dd);
        vec3 a1=texture2D(map,p*.31).rgb,a2=texture2D(map,rot(p)*.083+.3).rgb,ma=texture2D(map,p*.021).rgb;
@@ -61,6 +61,9 @@ function groundMat() {
        vec3 b1=texture2D(grass,p*.27).rgb,b2=texture2D(grass,rot(p)*.071).rgb;vec3 gc=mix(b1,b2,.3+.5*fr)*(.7+.8*ma.r);
        gVeg=smoothstep(.22,.78,vVeg+(b1.g-a1.g)*1.1+(ma.g-.35)*.8);
        vec3 col=mix(sc/.40*sandT,gc/.235*soilT,gVeg);
+       ${LOW ? '' : `{float yk=1.-smoothstep(5.,16.,dd);if(yk>0.){vec2 q=mat2(.6,-.8,.8,.6)*p,qa=q*1.02,qb=q*.89;vec3 L3=vec3(.333);float a=dot(texture2D(map,qa).rgb,L3)/max(dot(textureLod(map,qa,5.5).rgb,L3),.02),b=dot(texture2D(grass,qb).rgb,L3)/max(dot(textureLod(grass,qb,5.5).rgb,L3),.02);col*=mix(1.,clamp(mix(a,b,gVeg),.45,1.8),yk*.7);
+        vec2 na=texture2D(normalMap,qa).xy*2.-1.,nb=texture2D(grassN,qb).xy*2.-1.;ayK=mix(na,nb,gVeg)*mat2(.6,-.8,.8,.6)*yk*.7;}
+        vec2 q=p*2.9,qx=dFdx(q),qy=dFdy(q);yk=1.-smoothstep(1.6,6.5,dd);if(yk>.004){vec3 z=(textureGrad(ayT,q,qx,qy).xyz-.5)*yk;ayI=z.xy;col*=1.+z.z*.75;}}`}
        gWet=1.-smoothstep(seaY+.03,seaY+.30+ma.g*.12,vW.y); // ıslak kum
        col*=mix(vec3(1.),vec3(.50,.46,.42),gWet);col*=mix(1.,.6,gWet*smoothstep(seaY,seaY-2.,vW.y));
        diffuseColor.rgb*=col;`)
@@ -68,7 +71,7 @@ function groundMat() {
 {float o=texture2D(occ,vW.xz/${OW.toFixed(1)}+.5).r;reflectedLight.indirectDiffuse*=mix(o*o,1.,.06);reflectedLight.indirectSpecular*=o;reflectedLight.directDiffuse*=mix(1.,o,.35);}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.96,1.,gVeg),.24,gWet);')
       .replace('#include <normal_fragment_maps>', `{vec3 t1=texture2D(normalMap,p*.31).xyz*2.-1.,t2=texture2D(normalMap,rot(p)*.083+.3).xyz*2.-1.;t2.xy=t2.xy*mat2(.8,-.6,.6,.8);vec3 t3=texture2D(grassN,p*.27).xyz*2.-1.;
-       vec2 t=mix(t1.xy*(1.-fr*.7)+t2.xy*.8,t3.xy*1.5*(1.-fr*.6),gVeg)*mix(1.05,.12,gWet);
+       vec2 t=mix(t1.xy*(1.-fr*.7)+t2.xy*.8,t3.xy*1.5*(1.-fr*.6),gVeg)*mix(1.05,.12,gWet);${LOW ? '' : 't+=(ayK+ayI)*(1.-gWet*.9);'}
        /* rüzgârın kumda bıraktığı kırışıklar */
        float rp=sin((p.x*.8+p.y*.55+t2.x*.5+sin(p.y*.7)*.35)*15.);t+=vec2(.8,.55)*rp*.13*(1.-gVeg)*(1.-gWet)*(1.-fr);
        vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz+vec3(t.x,0.,-t.y)*.85);normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`);
@@ -218,8 +221,8 @@ export function buildLevel(i) {
   const L = LEVELS[i]; seed = i + 1; vegAmt = L.veg;
   if (G.world) { scene.remove(G.world); G.world.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); }
   G.world = new THREE.Group(); scene.add(G.world); G.solids = []; G.colliders = []; G.fronds = []; bag.clear();
-  setMood(i, L); setLit(L.dust); setSea(L, height); groundMat();
-  gU.grass.value = tex[L.ground + '_renk']; gU.grassN.value = tex[L.ground + '_normal']; gU.sandT.value.set(L.sand); gU.soilT.value.set(L.soil); tuftC = new THREE.Color().setRGB(...L.tuft);
+  gokyuzu(i)?.then(() => G.level == i && !G.story && setMood(i, L)).catch(e => console.error('gökyüzü yüklenemedi', e)); setMood(i, L); setLit(L.dust); setSea(L, height); groundMat();
+  gU.ayT.value = tex.ayrinti; gU.grass.value = tex[L.ground + '_renk']; gU.grassN.value = tex[L.ground + '_normal']; gU.sandT.value.set(L.sand); gU.soilT.value.set(L.soil); tuftC = new THREE.Color().setRGB(...L.tuft);
   ground();
   const free = (min, max, sp) => { for (let t = 0; t < 40; t++) { const a = rand(0, 6.283), d = Math.sqrt(rand(min * min, max * max)), x = Math.cos(a) * d, z = Math.sin(a) * d; if (G.colliders.every(c => Math.hypot(c.x - x, c.z - z) > c.r + sp)) return [x, z]; } return null; };
   const put = (n, f, min, max, sp) => { for (let k = 0; k < n; k++) { const q = free(min, max, sp); if (q) f(...q, L); } };

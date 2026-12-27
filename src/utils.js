@@ -20,5 +20,8 @@ export class Spring {
 const saved = () => { try { const v = localStorage.getItem('adaKalite'); if (v) return v; } catch (e) {} return /^kalite:/.test(window.name) ? window.name.slice(7) : 'yuksek'; };
 export const LOW = saved() == 'performans';
 export function toggleQuality() { const v = LOW ? 'yuksek' : 'performans'; window.name = 'kalite:' + v; try { localStorage.setItem('adaKalite', v); } catch (e) {} location.reload(); }
-/** dokuların en büyük kenarı: tablet belleği 4096'lık dokuları kaldırmaz */
+/** dokuların en büyük kenarı: tablette yalnızca YAKIN listesindekiler 4096 kalır */
 export const MAXTEX = LOW ? 1024 : isTouch ? 2048 : 4096;
+/** oyuncunun yakından gördükleri: elindeki silah, kolları, askerler ve 4K yüzeyler (z_…4). Pürüz haritaları 2048 yeter */
+const YAKIN = /^((el|kol|akm|pompali|thompson|m1897|sten|enfield|ppsh|mosin|al|ja|rusher|gunner|heavy|boss)_(renk|normal)|z_\w+4$|(kum|cim|orman)_renk4)/;
+export const kenar = ad => LOW ? 1024 : YAKIN.test(ad) ? 4096 : MAXTEX;

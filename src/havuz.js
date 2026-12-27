@@ -21,16 +21,18 @@ export async function run(job, key, ...a) {
   await ready; if (!team.length) return JOB[job](key, ...a); let w = home.get(key); if (!w) home.set(key, w = team[turn++ % team.length]);
   return new Promise((ok, no) => { const i = ++id; wait.set(i, [ok, no]); w.postMessage([i, job, [key, ...a]]); if (job == 'coz' || job == 'sade') setTimeout(() => { if (wait.delete(i)) no(Error(job)); }, 20000); }); // yanıt gelmezse iş burada yapılır
 }
-const abs = u => new URL(u, document.baseURI).href;
+export const abs = u => new URL(u, document.baseURI).href;
 const image = url => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(Error(url)); i.src = url; });
 
 /* çözülmüş ama ekran kartına geçmemiş dokuların bellekteki toplamı sınırlı tutulur */
 const BUDGET = 320 * 2 ** 20, line = []; let held = 0;
 const next = () => { while (line.length && (!held || held + line[0][0] <= BUDGET)) { const [n, ok] = line.shift(); held += n; ok(); } };
-const lock = n => new Promise(ok => { line.push([n, ok]); next(); }), free = n => { held -= n; next(); };
+export const lock = n => new Promise(ok => { line.push([n, ok]); next(); }), free = n => { held -= n; next(); };
 
 const heads = new Map(), fetchMap = url => stat.bmp ? run('al', url).then(h => { heads.set(url, h); return h; }).catch(() => null) : null;
-async function picture(url, flip) { if (stat.bmp) { const h = heads.get(url); if (h && !h.alpha) try { return await run('coz', url, flip); } catch (e) {} } return image(url); }
+/** çözülmüş resim; adı (dosya adı) üstünde kalır */
+export async function picture(url, flip) { const im = await cozum(url, flip); im.ad = url.slice(url.lastIndexOf('/') + 1).replace(/\.webp.*/, ''); return im; }
+async function cozum(url, flip) { if (stat.bmp) { const h = heads.get(url); if (h && !h.alpha) try { return await run('coz', url, flip); } catch (e) {} } return image(url); }
 const size = h => h && !h.alpha ? h.w * h.h * 4 : 0;
 
 /** İki çözme yolu aynı pikselleri veriyor mu: vermiyorsa (tarayıcı renkleri değiştiriyorsa) eski yol kullanılır

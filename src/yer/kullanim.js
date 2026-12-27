@@ -32,3 +32,16 @@ export default [
     { m: 'bf109 cip flak88 hangar ju52 kamyon panzer4 torba'.split(' ').filter(Boolean), t: 'beton kizil sac tahta'.split(' ').filter(Boolean), b: 'bduvar beton cuval pas tahta'.split(' ').filter(Boolean) },
     { m: 'araba flak88 kamyon kule su_kulesi torba'.split(' ').filter(Boolean), t: 'bduvar beton kizil pas siva tahta tas'.split(' ').filter(Boolean), b: 'badana bduvar beton cuval tahta'.split(' ').filter(Boolean) }],
 ];
+/** Adaların dokularından mekânda geçenler (dosya adı kökleri); sandik2, tüp, bomba ve deniz her mekânda kalır */
+export const ada = [
+  'agac agac_govde cakil cali ot cimen dal kaya1 kaya2 sandik1 varil'.split(' '),
+  'ot cimen dal kaya1 kaya2 sandik1 varil'.split(' '),
+  'agac agac_govde bitki cakil ot cimen dal egrelti kabuk kaya1 kaya2 kuru_yaprak sandik1 varil yaprak'.split(' '),
+  'sandik1 varil'.split(' '),
+  'sandik1 varil'.split(' '),
+  'ot cimen sandik1 varil'.split(' '),
+  'cakil cali ot cimen dal kaya1 kaya2 sandik1 varil'.split(' '),
+  'dal kaya1 kaya2 sandik1 varil'.split(' '),
+  'sandik1 varil'.split(' '),
+  'cali ot cimen kaya1 kaya2 sandik1 varil'.split(' '),
+];

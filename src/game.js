@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { $, rand, isTouch, LOW, toggleQuality } from './utils.js';
 import { EASE, G, GUNS, NADES, P, SWAP, fullMags } from './state.js';
 import { scene, camera, renderer } from './scene.js';
-import { part as modelPart } from './assets.js';
+import { part as modelPart, gokHazirla } from './assets.js';
 import { LEVELS, buildLevel } from './island.js';
 import { menuFx } from './menufx.js';
 import { gunFired, pumpGun, takeGuns } from './gun.js';
@@ -138,6 +138,7 @@ $('kalite').textContent='Görüntü: '+(LOW?'Performans':'Yüksek kalite');$('ka
 $('helpBtn').onclick=()=>help(!$('menu').classList.contains('help'));
 export function showMenu(s,title,text,btn){
  G.state=s;$('mTitle').textContent=title;$('mText').textContent=text;$('go').textContent=btn;$('menu').dataset.s=s;menuInfo();help(false);$('menu').style.display='';menuFx();$('hud').style.display='none';$('menu').scrollTop=0;
+ if(!G.story&&(s=='next'||s=='win'||G.level&&(s=='pause'||s=='dead')))gokHazirla(s=='next'?G.level+1:0)?.catch(()=>{}); // düğmelerin götüreceği adanın gökyüzü
  $('restart').hidden=!['pause','dead','next','win'].includes(s);$('go').hidden=s=='hikaye';$('storyBtn').hidden=!['menu','hikaye','yer','bitti'].includes(s)&&!(G.story&&(s=='pause'||s=='dead'));$('storyBtn').textContent=s=='menu'?'Hikâye bölümü':s=='hikaye'?'Ana menü':'Mekânlar';if(s!='hikaye')$('yerler').textContent='';$('touch').style.display='none';P.fire=false;if(G.desk)P.aim=false;G.keys={};
  if(document.pointerLockElement)document.exitPointerLock();
 }

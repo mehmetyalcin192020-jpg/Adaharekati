@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera, casting, shadowDirty } from './scene.js';
 import { models, tex } from './assets.js';
-import { World, boxG, floats, halo, HITM, V3 } from './world.js';
+import { World, boxG, floats, duzUV, halo, HITM, V3 } from './world.js';
 import { cast, hazirBvh } from './bvh.js';
 import { clamp } from './utils.js';
 import { P } from './state.js';
@@ -41,7 +41,7 @@ export class Ana {
       const n = o.material.name; let g = floats(o.geometry); if (n.startsWith('hit_')) { this.solid(g, m, n.slice(4)); yield; continue; }
       const es = n.endsWith('_es'), b = n.replace('_es', '').replace('_ic', ''), ic = n.includes('_ic'), lm = o.geometry.attributes._isik && b != 'isik' ? { lm: 1, ad: this.ad } : {}; g = g.clone();
       if (lm.lm) { const p = o.geometry.attributes.uv1, v = o.geometry.attributes._isik, N = p.count, a = new Float32Array(N * 2), c = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const x = p.getX(i); a[i * 2] = x > .9995 ? 2 : x / 2; a[i * 2 + 1] = p.getY(i); c.set([v.getX(i), v.getY(i), v.getZ(i), v.getW(i)], i * 4); } g.setAttribute('lu', new F32(a, 2)); g.setAttribute('li', new F32(c, 4)); }
-      g.applyMatrix4(m); const mat = b == 'isik' ? W.glow : W.mat(b, this.L.snow && (ic || b == 'cuval') ? { ic: 1, ...lm } : lm); if (b != 'isik') { const t = 1 / (mat.userData.tile ?? 1), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * t, U.getY(i) * t); }
+      const mat = b == 'isik' ? W.glow : W.mat(b, this.L.snow && (ic || b == 'cuval') ? { ic: 1, ...lm } : lm); if (mat.map) g = duzUV(g); g.applyMatrix4(m); if (b != 'isik') { const t = 1 / (mat.userData.tile ?? 1), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * t, U.getY(i) * t); }
       yield; if (this.lampy || g.attributes.lu) { const P = g.attributes.position, a = new Float32Array(P.count * 3), c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const r = this.light(P.getX(i), P.getY(i), P.getZ(i)); a.set(r.subarray(0, 3), i * 3); c.set(r.subarray(3, 6), i * 3); if (i % 4000 == 3999) yield; } g.setAttribute('aL', new F32(a, 3)); g.setAttribute('aD', new F32(c, 3)); }
       const key = mat.uuid + (es ? 'e' : ic ? 'i' : ''); if (!bin.has(key)) bin.set(key, { mat, es, ic, l: [] }); bin.get(key).l.push(g); yield;
     }

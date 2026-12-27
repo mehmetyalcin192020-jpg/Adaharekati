@@ -17,7 +17,7 @@
 | `src/bvh.js` | Hızlı ışın: görüş (`blocked`) ve ilk çarpma (`cast`); ağaçlar yüklemede kurulur (`prime`) |
 | `src/gorus.js` | Kadraj ve ufuk sınaması: ekranda görünmeyen örnekler çizilmez |
 | `src/golge.js` | Güneş gölgesi: durağan gölgeler saklanır, her karede yalnızca hareketliler eklenir |
-| `src/doku.js` | Dokuları ekran kartında ASTC / EAC biçimine sıkıştırır, ana bellekteki kopyayı siler |
+| `src/doku.js` | Dokuları ekran kartında sıkıştırır (renk ASTC 4×4, 4K yüzey rengi ve pürüz 6×6, yaprak saydamlıklı ASTC, kabartma EAC), ana bellekteki kopyayı siler |
 | `src/isinma.js`, `src/fps.js` | Yükleme sonunda gizli ısınma çizimi; menüden açılan FPS göstergesi |
 | `src/grenade.js` | El bombası: atış, sekme, fitil (`G` tuşu, dokunmatikte BOMBA) |
 | `src/tubes.js` | Patlayan gaz tüpleri: yerleşim, hasar, zincirleme |
@@ -70,6 +70,7 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
 - `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
 - `paket.py`: model dosyalarındaki ağ verisini metin olarak saklar ve silahları ordu başına tek dosyada toplar; indirme küçülür, veri aynı kalır. Açan taraf `src/isci.js`. `sikistir.py` adımından sonra çalıştırılır.
+- `yuzey4.py`: yakından görülen yüzeylerin 4096'lık renk ve kabartmaları (`*4.webp`). Tonu oyundaki 2K dokudan, ince ayrıntıyı 4K aslından alır. `ayrinti.py`: duvar ve zeminde yakından beliren tane dokusu.
 - `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.
 
 ## Hikâye mekânları
@@ -99,6 +100,13 @@ Her mekân altı bölgeden oluşur: üç dış alan (yaklaşık 240'ar metre) ve
 Konumlar `s` (başlangıçtan uzaklık) ve `l` (orta çizgiden sağa uzaklık) ile verilir. `W.path.at(s, l)` dünya konumunu, `W.floor(x, z)` basılan yüksekliği, `G.colliders` siperleri verir. Düşmanlar oyuncu ilerledikçe gelir, durunca yenisi gelmez.
 
 Yeni mekân: `src/yer/` içine bir dosya ekle (`zones`: bölgeler, `build`: her bölgenin yerleşimi), `src/places.js` listesine yaz, `public/assets/ui/` içine `yer<sıra>.webp`, `-k.webp` (1200 px) ve `-m.webp` (480 px) koy.
+
+### Doku kalitesi ve bellek
+
+- Yüksek kalitede elde tutulan silahlar, kollar, askerler ve yakından görülen yüzeyler 4096, geri kalan her şey 2048 (tablet) kalır: `src/utils.js` içindeki `kenar`. 4K dosyası olan yüzeyler `src/assets.js` içindeki `DORT` listesindedir.
+- Performans kipi 4K dosyaları ve ayrıntı dokusunu indirmez, sınırı 1024'tür.
+- Adaların dokuları hikâyede ekran kartından atılır (`uyut`), adalara dönünce geri yüklenir (`uyandir`). Adada yalnızca oynanan adanın gökyüzü bellekte durur; sıradaki, menü açıkken yüklenir (`gokyuzu`, `gokHazirla`). Bir mekânda da görülen ada dokuları `src/yer/kullanim.js` sonundaki `ada` listesindedir; mekâna yeni bitki ya da kaya eklenirse liste de güncellenmeli.
+- `src/world.js` içindeki `duzUV`, dokusu bir yönde 1,8 kattan çok uzayan üçgenlere metre ölçüsünde yeni doku yeri verir.
 
 ### Tanıtım videoları
 

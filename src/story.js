@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { $, clamp } from './utils.js';
 import { G, NADES, P, fullMags } from './state.js';
 import { scene, camera, renderer, setMood, shadowDirty, LOW } from './scene.js';
-import { loadPack, dropPack, prefetch, models } from './assets.js';
+import { loadPack, dropPack, prefetch, models, uyut, uyandir, adaEksik, adaIcin } from './assets.js';
 import { tanit, tanitimDurum } from './tanitim.js';
 import { setLit } from './effects.js';
 import { setSeaWorld, followSea, denizYuzu } from './sea.js';
@@ -17,8 +17,8 @@ import { audio, sfx } from './audio.js';
 import { cast } from './bvh.js';
 import { warm, precompile, derlendi, sabitle } from './isinma.js';
 import { clearActors, msg, play, showMenu, cover, menuInfo } from './game.js';
-import { kusan, packOf } from './donem.js';
-import kullanim from './yer/kullanim.js';
+import { kusan, packOf, adaKiligi } from './donem.js';
+import kullanim, { ada } from './yer/kullanim.js';
 import { takeGuns } from './gun.js';
 import { prepLimbs } from './character.js';
 import { Squad, YolNav, pay, total } from './squad.js';
@@ -52,6 +52,10 @@ function paket(L, k) {
   const R = bol(L, k), K = kullanim[L.id]?.[k], doku = l => l.flatMap(t => LOW ? [`z_${t}_renk`, `z_${t}_normal`] : [`z_${t}_renk`, `z_${t}_normal`, `z_${t}_orm`]);
   return { m: [...new Set([...(R.bina.length ? ['bn' + L.id] : []), ANA(L.id, k), ...(K?.m ?? R.models)])], t: [...new Set([...doku(K ? [...K.t, ...K.b, ...(k ? kullanim[L.id][k - 1].b : [])] : R.texs), L.sky])] };
 }
+/** adaların dokularından bu mekânda da görülenler: zemin, bitkiler, deniz, tüp, bomba, sağlık çantası */
+const adaDoku = L => { const g = L.ground, r = new RegExp(`^(?:(${[g.a, g.b, g.c, 'dalga', 'kopuk', 'ayrinti', 'tup', 'bomba', 'sandik2', ...(L.sky ? [] : ['gok' + L.id]), ...ada[L.id]].join('|')})(_|$))`); return ad => r.test(ad); };
+/** oyuncu menüdeyken (arkası çizilmez) adaların kalan dokularına yer açtırır */
+async function yerAc(L, p) { const f = adaDoku(L); G.uyku = true; uyut(f); await uyandir(f, p); }
 const ortakPaket = L => ['parca', ...packOf(L, LOW)], yukle = (L, ks, p, ek = []) => { const P = ks.map(k => paket(L, k)); return loadPack([...ortakPaket(L), ...ek, ...P.flatMap(q => q.m)], P.flatMap(q => q.t), p, Math.min(8, renderer.capabilities.getMaxAnisotropy())); };
 const onyukle = (L, k) => { const p = paket(L, k); prefetch([...p.m, ...p.t]); };
 const bitir = g => { let r; do r = g.next(); while (!r.done); return r.value; };
@@ -181,10 +185,10 @@ export function buildPlace(i, sira = 0) {
   const L = PLACES[i], t0 = performance.now(), k = sira >> 1; closeStory(); dropIsland(); clearActors(); kusan(L, LOW); takeGuns(LOW); setMood(i, L); setLit(L.dust); const S = new Story(L); let once = null;
   if (k) { const W0 = new World(bol(L, k - 1), new Path([[30, 0]], 30), S.ortak); W0.glow = makeKit(W0).glow(0xffffff, 3); once = new Ana(ANA(i, k - 1), W0, { x: 0, y: 0, z: 0, a: 0 }); bitir(once.kur()); scene.add(once.group); once.kabuk(); S.Bs.push(once); }
   const r = bitir(S.kur(k, once)); S.W = r.W; S.B = r.B; S.al(r); S.sira = sira; G.story = S; G.groundY = S.ground; G.floorY = S.floor; if (!r.W.deniz) setSeaWorld(null); weather(L);
-  S.squad = new Squad(S.icerde ? { sira, n: S.pay[sira], B: S.B, S } : { sira, n: S.pay[sira], W: S.W, S }); S.basa(true); S.ms = performance.now() - t0; return S.W;
+  S.squad = new Squad(S.icerde ? { sira, n: S.pay[sira], B: S.B, S } : { sira, n: S.pay[sira], W: S.W, S }); S.basa(true); S.ms = performance.now() - t0; G.uyku = false; return S.W;
 }
 /** deneme: mekânı doğrudan bir bölgesinden açar */
-export async function bolgeAc(i, sira = 0) { const k = sira >> 1; if (G.story) closeStory(); await yukle(PLACES[i], k ? [k - 1, k] : [0]); return buildPlace(i, sira); }
+export async function bolgeAc(i, sira = 0) { const k = sira >> 1; if (G.story) closeStory(); await yerAc(PLACES[i]); await yukle(PLACES[i], k ? [k - 1, k] : [0]); return buildPlace(i, sira); }
 /* patlayan tüpler: her 90 metrede bir, engelsiz bir kenarda */
 function tubeSpots(W) {
   const out = []; for (let s = 50; s < W.len - 20; s += 80) for (let t = 0; t < 30; t++) { const q = s + W.rr(-20, 20), [a, b] = W.edges(q), g = W.rnd() < .5; if (W.zones[W.zoneAt(q)].noTube) break; const l = g ? a + W.rr(1, 2.2) : b - W.rr(1, 2.2), p = W.path.at(q, l, {}); if (W.col.some(c => Math.abs(c.s - q) < 12 && Math.hypot(c.x - p.x, c.z - p.z) < (c.hx ? Math.hypot(c.hx, c.hz) : c.r) + (b - a < 8 ? 2 : 1.1)) || W.dolu(q, l, 1, 3)) continue; out.push({ x: p.x, y: W.h(q, l) + W.deck(q, l), z: p.z, s: q }); break; } return out;
@@ -206,17 +210,22 @@ export function openPlaces() {
 export async function choose(i, yine) {
   if (!yine) tanit(i); const L = PLACES[i], n = ++busy, go = $('go'); showMenu('yer', L.name.toLocaleUpperCase('tr'), `${L.yer}, ${L.tarih}. ${L.desc}`, 'Yükleniyor… %0'); cover('yer' + i); go.disabled = true; go.style.setProperty('--p', 0);
   try {
-    if (G.story) closeStory(); await yukle(L, [0], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); tanitimDurum(go.textContent); } });
+    if (G.story) closeStory(); await yerAc(L); if (n != busy) return; await yukle(L, [0], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); tanitimDurum(go.textContent); } });
     if (n != busy) return; go.textContent = 'Mekân kuruluyor…'; tanitimDurum(go.textContent); go.style.setProperty('--p', .96); await new Promise(r => setTimeout(r, 40)); if (n != busy) return;
     buildPlace(i); prepLimbs(); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); sabitle(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla'; tanitimDurum('Mekân hazır');
   } catch (e) { console.error('mekân yüklenemedi', e); if (n == busy && G.story) closeStory(); if (n == busy) go.textContent = 'Yüklenemedi: yeniden dene', tanitimDurum('Mekân yüklenemedi'), go.disabled = false, G.state = 'yerHata'; }
 }
 $('yerler').onclick = e => { const b = e.target.closest('button'); if (b) { audio(); choose(+b.dataset.i); } };
 /** ana menüye dönüş */
-export function home() { busy++; $('go').disabled = false; showMenu('menu', 'ADA HAREKÂTI', 'Üç ada, her adada üç dalga. Her dalga bir öncekinden zor.', 'Oyuna başla'); }
+export async function home() {
+  const n = ++busy, go = $('go'); go.disabled = false; ana(); if (!adaEksik(G.level)) { G.uyku = false; return; } const ad = go.textContent, y = p => { if (n == busy) { go.textContent = `Adalar yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); } };
+  go.disabled = true; y(0); if (G.story) { closeStory(); clearActors(); } adaKiligi(); takeGuns(); dropPack(new Set()); // hikâyenin paketi bırakılır, adaların dokuları geri gelir
+  try { await uyandir(adaIcin(G.level), y); if (n == busy) { G.uyku = false; go.disabled = false; go.textContent = ad; } } catch (e) { console.error('adalar yüklenemedi', e); if (n == busy) { go.disabled = false; go.textContent = 'Yüklenemedi: yeniden dene'; G.state = 'adaHata'; } }
+}
+const ana = () => showMenu('menu', 'ADA HAREKÂTI', 'Üç ada, her adada üç dalga. Her dalga bir öncekinden zor.', 'Oyuna başla');
 $('storyBtn').onclick = () => { audio(); G.state == 'hikaye' ? home() : (busy++, $('go').disabled = false, openPlaces()); };
 /** @returns hikâye durumunda "go" düğmesi işlendi mi */
 export function storyGo() {
-  const i = G.story?.place.id; if (G.state == 'yer' || (G.state == 'pause' && G.story)) { play(); return true; } if (G.state == 'yerHata') { openPlaces(); return true; }
+  const i = G.story?.place.id; if (G.state == 'yer' || (G.state == 'pause' && G.story)) { play(); return true; } if (G.state == 'yerHata') { openPlaces(); return true; } if (G.state == 'adaHata') { home(); return true; }
   if (G.state == 'bitti') { i < PLACES.length - 1 ? choose(i + 1) : openPlaces(); return true; } if (G.state == 'dead' && G.story) { revive(); play(); return true; } if (G.story) closeStory(); return false;
 }

@@ -4,7 +4,7 @@ import './style.css';
 import { $, clamp, rand, isTouch } from './utils.js';
 import { G, NADES, P, SWAP, fullMags } from './state.js';
 import { renderer, scene, camera, render, adapt, followSun, shadowDirty } from './scene.js';
-import { loadAssets } from './assets.js';
+import { loadAssets, suzgec, uyuyan, adaDokulari } from './assets.js';
 import { stat as doku } from './doku.js';
 import { stat as havuz } from './havuz.js';
 import { updateSea } from './sea.js';
@@ -22,7 +22,7 @@ import { fps } from './fps.js';
 import { reactHit, spawn, updateEnemy, collide, ray, gone, canSee } from './enemies.js';
 import { msg, startWave, startLevel, saveBest, showMenu, menuInfo, shoot, loaded, swapGun } from './game.js';
 import { updateHud } from './hud.js';
-import { closeStory, buildPlace, choose, bolgeAc } from './story.js';
+import { closeStory, buildPlace, choose, bolgeAc, home } from './story.js';
 import { updateLook } from './input.js';
 import { cast } from './bvh.js';
 
@@ -113,7 +113,7 @@ function frame() {
   P.lookX = P.lookY = 0;
   updateHud(dt);
   camera.updateMatrixWorld(); updateTiers(camera); G.story?.update(dt); camera.updateMatrixWorld(); // çizim listeleri bu karenin kadrajıyla kurulur: hızlı dönüşte kenar boş kalmaz
-  if (menuEl.style.display == 'none' || G.state == 'pause' || G.state == 'dead') { followSun(); render(G.time, P.hp < 30 && G.state == 'play' ? 1 - P.hp / 30 : 0, P.hurt); adapt(raw * 1000); } // ana menünün kapağı ekranı bütünüyle örter: arkası çizilmez
+  if (!G.uyku) if (menuEl.style.display == 'none' || G.state == 'pause' || G.state == 'dead') { followSun(); render(G.time, P.hp < 30 && G.state == 'play' ? 1 - P.hp / 30 : 0, P.hurt); adapt(raw * 1000); } // ana menünün kapağı ekranı bütünüyle örter: arkası çizilmez
   fps(raw * 1000, performance.now() - t0, menuEl.style.display == 'none');
   requestAnimationFrame(frame);
 }
@@ -127,7 +127,7 @@ function boot(d) {
   G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); later(); requestAnimationFrame(frame);
 }
 menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
-loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
+suzgec(Math.min(16, renderer.capabilities.getMaxAnisotropy())); loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
   loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
-window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast };
+window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home };

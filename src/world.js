@@ -35,6 +35,15 @@ const N3 = `float nH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54
 const DEEP = { tugla: .014, ftugla: .014, tas: .05, kiremit: .035, parke: .022, kaya: .07, oluklu: .012, tahta: .008, cuval: .008, siva: .006, badana: .004, bduvar: .006, cakilz: .02 };
 /** 1: yağmur izi · 2: üstünde dökülmüş sıva kalmış tuğla */
 const WALL = { duz: 3, tugla: 2, ftugla: 1, tas: 1, siva: 1, badana: 1, bduvar: 1, beton: 1, tahta: 1, oluklu: 1, sac: 1, pas: 1, kiremit: 1 };
+/** yakın ayrıntı (assets/tex/ayrinti): tane sıklığı (doku birimi başına yineleme, ahşapta lif yönünde uzar) ve gücü */
+const AY = { tugla: [7, 7, .9], ftugla: [7, 7, .9], tas: [8, 8, .9], siva: [10, 10, .8], badana: [11, 11, .7], bduvar: [9, 9, .9], beton: [12, 12, .9], tahta: [9, 1.2, .8], oluklu: [9, 9, .35], sac: [6, 6, .35], pas: [8, 8, .7], cuval: [3, 3, .4], kaya: [14, 14, 1], parke: [10, 10, .8], asfalt: [14, 14, .8], camur: [11, 11, .7], cakilz: [10, 10, .7], kar: [12, 12, .4], kizil: [12, 12, .8], kiremit: [8, 8, .6] };
+const AYR = `{
+ #ifdef vMapUv
+ vec2 q=hamUv();
+ #else
+ vec2 q=vMapUv;
+ #endif
+ q*=ayS.xy;vec2 qx=dFdx(q),qy=dFdy(q);float f=ayS.z*(1.-smoothstep(1.6,6.5,length(vViewPosition)));if(f>.004){ayN=textureGrad(ayT,q,qx,qy).xyz-.5;ayN*=f;diffuseColor.rgb*=1.+ayN.z*1.1;}}`;
 const POM = `uniform float pomD;vec2 pUv;vec2 hamUv(){return vMapUv;}
  #define vMapUv pUv
  #define vNormalMapUv pUv
@@ -85,19 +94,20 @@ const ISIK = 'uniform sampler2D lmT;uniform float lmK;varying vec2 vLu;varying v
 let lampy = false; // bu mekânda lamba ışığı pişiyor mu
 /** Bütün mekân malzemelerinin ortak eki: kir, kar, ıslaklık ve köşelere pişmiş lamba ışığı */
 export function dress(mat, inst = false, ic = false, lm = null) {
-  const lamp = lampy || !!lm, deep = !LOW && mat.userData.deep, wall = !LOW && !mat.transparent && mat.userData.wall || 0, key = `dunya${+lamp}${+inst}${deep ? 'k' : ''}${wall || ''}${lm ? 'ih' : ''}`; mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U); if (ic) s.uniforms.snow = { value: 0 }; if (lm) { s.uniforms.lmT = { value: lm.t }; s.uniforms.lmK = { value: lm.k }; } const A = lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : '', B = lamp ? 'varying vec3 vL,vD;' : '';
+  const lamp = lampy || !!lm, deep = !LOW && mat.userData.deep, ay = !LOW && !inst && mat.map && AY[mat.userData.doku], wall = !LOW && !mat.transparent && mat.userData.wall || 0, key = `dunya${+lamp}${+inst}${deep ? 'k' : ''}${wall || ''}${lm ? 'ih' : ''}${ay ? 'a' : ''}`; mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U); if (ay) { s.uniforms.ayT = { value: tex.ayrinti }; s.uniforms.ayS = { value: new THREE.Vector3(...ay) }; } if (ic) s.uniforms.snow = { value: 0 }; if (lm) { s.uniforms.lmT = { value: lm.t }; s.uniforms.lmK = { value: lm.k }; } const A = lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : '', B = lamp ? 'varying vec3 vL,vD;' : '';
     s.vertexShader = A + (lm ? 'attribute vec2 lu;attribute vec4 li;varying vec2 vLu;varying vec4 vLi;' : '') + 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
      {vec4 q=vec4(position,1.);
      #ifdef USE_INSTANCING
      q=instanceMatrix*q;
      #endif
      vWp=(modelMatrix*q).xyz;}${lamp ? 'vL=aL;vD=aD;' : ''}${lm ? 'vLu=lu;vLi=li;' : ''}`);
-    s.fragmentShader = `uniform float snow,wet,grime;varying vec3 vWp;${B}${lm ? ISIK : ''}float sN,sK=0.,sR=0.,boyaR=0.;${wall ? '\n#define SIVA ' + (wall == 2 ? '1' : '0') + '\n#define BOYA ' + (wall == 3 ? '1' : '0') + '\n#define SAMAN ' + (wall == 4 ? '1' : '0') : ''}\n${N3}\n` + s.fragmentShader
+    s.fragmentShader = `uniform float snow,wet,grime;varying vec3 vWp;${B}${lm ? ISIK : ''}float sN,sK=0.,sR=0.,boyaR=0.;${ay ? 'uniform sampler2D ayT;uniform vec3 ayS;vec3 ayN=vec3(0.);' : ''}${wall ? '\n#define SIVA ' + (wall == 2 ? '1' : '0') + '\n#define BOYA ' + (wall == 3 ? '1' : '0') + '\n#define SAMAN ' + (wall == 4 ? '1' : '0') : ''}\n${N3}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-       {float g=nV(vWp.xz*.31+vWp.y*.53)*.6+nV(vWp.xy*1.1+vWp.z)*.4;diffuseColor.rgb*=1.-grime*(g-.35)*1.1;}${wall ? ESKI : ''}`)
+       {float g=nV(vWp.xz*.31+vWp.y*.53)*.6+nV(vWp.xy*1.1+vWp.z)*.4;diffuseColor.rgb*=1.-grime*(g-.35)*1.1;}${wall ? ESKI : ''}${ay ? AYR : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
        ${wall ? 'normal=normalize(mix(normal,nonPerturbedNormal,sK*.8));{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),n0=nonPerturbedNormal,r1=cross(dy,n0),r2=cross(n0,dx);float dt=dot(dx,r1);float hh=sR*.018;roughnessFactor=clamp(roughnessFactor+boyaR,.08,1.);normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2)*(1.-smoothstep(6.,20.,length(vViewPosition))));}' : ''}
+       ${ay ? 'normal=normalize(normal+(tbn[0]*ayN.x+tbn[1]*ayN.y)*1.8);roughnessFactor=clamp(roughnessFactor-ayN.z*.25,.06,1.);' : ''}
        {vec3 wn=(vec4(normal,0.)*viewMatrix).xyz;sN=smoothstep(.45,.8,wn.y+(nV(vWp.xz*2.3)-.5)*.35)*snow;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.9),sN);roughnessFactor=mix(roughnessFactor,.8,sN);metalnessFactor*=1.-sN;
         float w=wet*(1.-sN);diffuseColor.rgb*=1.-.35*w;roughnessFactor=mix(roughnessFactor,.28,w*.7);}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -109,33 +119,46 @@ export function dress(mat, inst = false, ic = false, lm = null) {
 /* zemin: yol (a), yanlar (b) ve dik yüzler (c) için üç doku; su birikintileri */
 function groundMat(L) {
   const g = L.ground, T = n => [tex[`${n}_renk`] ?? tex[`z_${n}_renk`], tex[`${n}_normal`] ?? tex[`z_${n}_normal`]], [a, an] = T(g.a), [b, bn] = T(g.b), [c, cn] = T(g.c), C = v => new THREE.Color(v);
-  const u = { ta: { value: a }, na: { value: an }, tb: { value: b }, nb: { value: bn }, tc: { value: c }, nc: { value: cn }, ca: { value: gained(C(g.ca ?? 0xffffff).multiplyScalar(g.ga ?? 1), g.a) }, cb: { value: gained(C(g.cb ?? 0xffffff).multiplyScalar(g.gb ?? 1), g.b) }, cc: { value: gained(C(g.cc ?? 0xffffff).multiplyScalar(g.gc ?? 1), g.c) }, sz: { value: new THREE.Vector3(1 / (g.sa ?? 3), 1 / (g.sb ?? 3), 1 / (g.sc ?? 6)) }, pud: { value: g.puddle ?? 0 }, gl: { value: new THREE.Vector2(g.ra ?? .95, g.rb ?? .97) }, wetY: { value: L.water ? -.55 : -1e3 }, band: { value: g.band ?? 0 } };
+  const u = { ta: { value: a }, na: { value: an }, tb: { value: b }, nb: { value: bn }, tc: { value: c }, nc: { value: cn }, ca: { value: gained(C(g.ca ?? 0xffffff).multiplyScalar(g.ga ?? 1), g.a) }, cb: { value: gained(C(g.cb ?? 0xffffff).multiplyScalar(g.gb ?? 1), g.b) }, cc: { value: gained(C(g.cc ?? 0xffffff).multiplyScalar(g.gc ?? 1), g.c) }, sz: { value: new THREE.Vector3(1 / (g.sa ?? 3), 1 / (g.sb ?? 3), 1 / (g.sc ?? 6)) }, pud: { value: g.puddle ?? 0 }, gl: { value: new THREE.Vector2(g.ra ?? .95, g.rb ?? .97) }, wetY: { value: L.water ? -.55 : -1e3 }, band: { value: g.band ?? 0 }, ayT: { value: tex.ayrinti }, ykk: { value: new THREE.Vector2(...[g.a, g.b].map(n => /^(parke|tugla|bduvar)$/.test(n) ? 0 : 1)) } }; // ykk: taş ve derz deseni küçülüp kendi üstüne basılmasın
   const m = new THREE.MeshStandardMaterial({ map: a, normalMap: an, roughness: 1, vertexColors: true }), lamp = lampy; // map/normalMap: yalnızca three'nin doku kodunu açmak için
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, U); s.vertexShader = `attribute float aB;varying float vB;varying vec3 vWp;varying vec3 vWn;${lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=aB;vWp=position;vWn=normal;${lamp ? 'vL=aL;vD=aD;' : ''}`);
-    s.fragmentShader = `uniform sampler2D ta,na,tb,nb,tc,nc;uniform vec3 ca,cb,cc,sz;uniform vec2 gl;uniform float pud,wetY,snow,band;varying float vB;varying vec3 vWp,vWn;${lamp ? 'varying vec3 vL,vD;' : ''}float kB,kC,kW;${N3}\n` + s.fragmentShader
+    s.fragmentShader = `uniform sampler2D ta,na,tb,nb,tc,nc${LOW ? '' : ',ayT;uniform vec2 ykk'};uniform vec3 ca,cb,cc,sz;uniform vec2 gl;uniform float pud,wetY,snow,band;varying float vB;varying vec3 vWp,vWn;${lamp ? 'varying vec3 vL,vD;' : ''}float kB,kC,kW;${LOW ? '' : 'vec3 ayN=vec3(0.);'}${N3}\n` + s.fragmentShader
       .replace('#include <map_fragment>', `vec2 p=vWp.xz;float dd=length(vViewPosition),fr=smoothstep(8.,45.,dd);vec3 wn0=normalize(vWn);float n1=nV(p*.21),n2=nV(p*.9+3.);
        vec3 A=mix(texture2D(ta,p*sz.x).rgb,texture2D(ta,p.yx*sz.x*.23+.4).rgb,.18+.4*fr)*ca,B=mix(texture2D(tb,p*sz.y).rgb,texture2D(tb,p.yx*sz.y*.27+.3).rgb,.25+.4*fr)*cb;
        float hx=abs(wn0.x)/(abs(wn0.x)+abs(wn0.z)+1e-4);vec3 Cx=texture2D(tc,vWp.zy*sz.z).rgb,Cz=texture2D(tc,vWp.xy*sz.z).rgb,C=mix(Cz,Cx,smoothstep(.35,.65,hx));C=mix(C,texture2D(tc,(vWp.xy+vWp.z)*sz.z*.21).rgb,.35)*cc;
        if(band>0.){float h=vWp.y+n1*1.6+n2*.4;float q=nV(vec2(h*.85,1.))*.6+nV(vec2(h*2.7,7.))*.4;C*=mix(vec3(1.),mix(vec3(.62,.5,.45),vec3(1.28,1.12,.98),q),band);}
        kB=smoothstep(.3,.7,vB+(n2-.5)*.5+(B.g-A.g)*.6);kC=smoothstep(.80,.62,wn0.y+(n2-.5)*.12);
        vec3 col=mix(mix(A,B,kB),C,kC);col*=.82+.36*n1;
-       ${LOW ? '' : `{float yk=(1.-smoothstep(5.,16.,dd))*(1.-kC);if(yk>0.){vec2 q=vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8);vec3 L3=vec3(.333);vec2 qa=q*sz.x*3.3,qb=q*sz.y*3.3;float a=dot(texture2D(ta,qa).rgb,L3)/max(dot(textureLod(ta,qa,5.5).rgb,L3),.02),b=dot(texture2D(tb,qb).rgb,L3)/max(dot(textureLod(tb,qb,5.5).rgb,L3),.02);col*=mix(1.,clamp(mix(a,b,kB),.45,1.8),yk*.75);}}`}
+       ${LOW ? '' : `{float yk=(1.-smoothstep(5.,16.,dd))*(1.-kC);if(yk>0.){vec2 q=vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8);vec3 L3=vec3(.333);vec2 qa=q*sz.x*3.3,qb=q*sz.y*3.3;float a=dot(texture2D(ta,qa).rgb,L3)/max(dot(textureLod(ta,qa,5.5).rgb,L3),.02),b=dot(texture2D(tb,qb).rgb,L3)/max(dot(textureLod(tb,qb,5.5).rgb,L3),.02);col*=mix(1.,clamp(mix(mix(1.,a,ykk.x),mix(1.,b,ykk.y),kB),.45,1.8),yk*.75);}vec2 q=mix(p,hx>.5?vWp.zy:vWp.xy,step(.5,kC))*2.9,qx=dFdx(p*2.9),qy=dFdy(p*2.9);if(kC>.5){qx=dFdx(vWp.xy*2.9);qy=dFdy(vWp.xy*2.9);}yk=1.-smoothstep(1.6,6.5,dd);if(yk>.004){ayN=(textureGrad(ayT,q,qx,qy).xyz-.5)*yk*.8;col*=1.+ayN.z*1.1;}}`}
        float sk=snow*step(.7,vColor.r)*smoothstep(.5,.72,wn0.y+(n2-.5)*.3);kC*=1.-sk;col=mix(col,vec3(.80,.84,.9),sk*step(.5,snow)*kC);
        float wt=1.-smoothstep(wetY+.05,wetY+.4,vWp.y);
        kW=max(pud*smoothstep(.56,.64,nV(p*.33+11.)*.7+nV(p*1.3)*.3)*smoothstep(.985,.999,wn0.y)*(1.-kC),wt*.75);
        col*=mix(1.,.5,kW);diffuseColor.rgb*=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(mix(gl.x,gl.y,kB),.95,kC),.06,kW);')
-      .replace('#include <normal_fragment_maps>', `{vec2 t=mix(texture2D(na,vWp.xz*sz.x).xy,texture2D(nb,vWp.xz*sz.y).xy,kB)*2.-1.;${LOW ? '' : `{float yk=1.-smoothstep(5.,16.,length(vViewPosition));if(yk>0.){vec2 q=vec2(vWp.x*.8-vWp.z*.6,vWp.x*.6+vWp.z*.8)*3.3,d=mix(texture2D(na,q*sz.x).xy,texture2D(nb,q*sz.y).xy,kB)*2.-1.;t=t*1.15+vec2(d.x*.8+d.y*.6,-d.x*.6+d.y*.8)*yk*.7;}}`}t*=(1.-fr*.5)*(1.-kW*.97);vec3 cn=mix(texture2D(nc,vWp.xy*sz.z).xyz,texture2D(nc,vWp.zy*sz.z).xyz,smoothstep(.35,.65,hx))*2.-1.;
+      .replace('#include <normal_fragment_maps>', `{vec2 t=mix(texture2D(na,vWp.xz*sz.x).xy,texture2D(nb,vWp.xz*sz.y).xy,kB)*2.-1.;${LOW ? '' : `{float yk=1.-smoothstep(5.,16.,length(vViewPosition));if(yk>0.){vec2 q=vec2(vWp.x*.8-vWp.z*.6,vWp.x*.6+vWp.z*.8)*3.3,d=mix((texture2D(na,q*sz.x).xy*2.-1.)*ykk.x,(texture2D(nb,q*sz.y).xy*2.-1.)*ykk.y,kB);t=t*1.15+vec2(d.x*.8+d.y*.6,-d.x*.6+d.y*.8)*yk*.7;}}`}${LOW ? '' : 't+=ayN.xy*1.3;'}t*=(1.-fr*.5)*(1.-kW*.97);vec3 cn=mix(texture2D(nc,vWp.xy*sz.z).xyz,texture2D(nc,vWp.zy*sz.z).xyz,smoothstep(.35,.65,hx))*2.-1.;
        vec3 wn=wn0;vec3 tx=mix(vec3(1.,0.,0.),vec3(0.,0.,1.),smoothstep(.35,.65,hx));wn=normalize(wn+mix(vec3(t.x,0.,-t.y)*.9,tx*cn.x*1.1+vec3(0.,cn.y*1.1,0.),kC));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
        ${lamp ? '{vec3 D=vD/max(length(vD),1e-3);vec3 wn=(vec4(normal,0.)*viewMatrix).xyz;reflectedLight.directDiffuse+=vL*(max(dot(wn,D),0.)*.85+.15)*material.diffuseColor*RECIPROCAL_PI;vec3 V=normalize(cameraPosition-vWp);reflectedLight.directSpecular+=vL*pow(max(dot(wn,normalize(V+D)),0.),mix(120.,8.,roughnessFactor))*(1.-roughnessFactor)*.6;}' : ''}`);
   }; m.customProgramCacheKey = () => 'zemin' + +lamp; m.userData.u = u; return m;
 }
 
+/* ---------- gerilmiş dokular ---------- */
+/** Dokunun bir yönde uzadığı ya da çok seyrek kaldığı üçgenlere, yüzeyin baktığı eksenden metre ölçüsünde yeni doku yeri verir. g'nin uv'si metre olmalı. sc: sonradan uygulanacak ölçek */
+export function duzUV(g, sc = [1, 1, 1]) {
+  const P = g.attributes.position, U = g.attributes.uv; if (!U) return g; const I = g.index, n = I ? I.count : P.count, bad = [], a = new V3(), b = new V3(), c = new V3(), N = new V3(), al = (v, i) => v.set(P.getX(i) * sc[0], P.getY(i) * sc[1], P.getZ(i) * sc[2]);
+  for (let t = 0; t < n; t += 3) {
+    const i = I ? I.getX(t) : t, j = I ? I.getX(t + 1) : t + 1, k = I ? I.getX(t + 2) : t + 2; al(a, i); al(b, j).sub(a); al(c, k).sub(a); const L = b.length(); if (L < 1e-5) continue; const d = c.dot(b) / L, M = Math.sqrt(Math.max(0, c.lengthSq() - d * d)); if (M < 1e-5) continue;
+    const u0 = U.getX(i), v0 = U.getY(i), ux = (U.getX(j) - u0) / L, vx = (U.getY(j) - v0) / L, uy = (U.getX(k) - u0 - ux * d) / M, vy = (U.getY(k) - v0 - vx * d) / M, E = (ux * ux + uy * uy + vx * vx + vy * vy) / 2, D = Math.abs(ux * vy - uy * vx), q = Math.sqrt(Math.max(0, E * E - D * D)), s1 = Math.sqrt(E + q), s2 = Math.sqrt(Math.max(0, E - q));
+    if (s2 >= s1 / 1.8 && s1 * s2 > .3) continue; N.crossVectors(b, c); bad.push(t, Math.abs(N.y) >= Math.abs(N.x) && Math.abs(N.y) >= Math.abs(N.z) ? 1 : Math.abs(N.x) > Math.abs(N.z) ? 0 : 2);
+  }
+  if (!bad.length) return g; const m = bad.length / 2 * 3, src = new Uint32Array(m), ek = P.count, ix = new Uint32Array(n); for (let t = 0; t < n; t++) ix[t] = I ? I.getX(t) : t; for (let q = 0; q < m; q++) { const t = bad[(q / 3 | 0) * 2] + q % 3; src[q] = ix[t]; ix[t] = ek + q; }
+  const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const A = g.attributes[k], w = A.itemSize, r = new Float32Array((ek + m) * w); for (let i = 0; i < ek + m; i++) for (let j = 0, s = i < ek ? i : src[i - ek]; j < w; j++) r[i * w + j] = A[GET[j]](s); o.setAttribute(k, new F32(r, w)); }
+  for (let q = 0; q < m; q++) { al(a, src[q]); const e = bad[(q / 3 | 0) * 2 + 1]; o.attributes.uv.setXY(ek + q, e == 0 ? a.z : a.x, e == 1 ? a.z : a.y); } o.setIndex(new THREE.BufferAttribute(ix, 1)); return o;
+}
 /* ---------- ortak geometriler ---------- */
 export const DS = THREE.DoubleSide, M4 = THREE.Matrix4, V3 = THREE.Vector3;
-const O = new THREE.Object3D(), Y = new V3(0, 1, 0), F32 = THREE.Float32BufferAttribute;
+const OLC = new V3(), O = new THREE.Object3D(), Y = new V3(0, 1, 0), F32 = THREE.Float32BufferAttribute;
 export const mtx = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => { O.position.set(x, y, z); O.rotation.set(rx, ry, rz, 'YXZ'); typeof s == 'number' ? O.scale.setScalar(s) : O.scale.set(...s); O.updateMatrix(); return O.matrix.clone(); };
 const plain = (g) => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'lu', 'li'].includes(k)) g.deleteAttribute(k); return g; };
 export const shadeG = (g, f) => { const P = g.attributes.position, c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const v = f(P.getX(i), P.getY(i), P.getZ(i)); c[i * 3] = v[0] ?? v; c[i * 3 + 1] = v[1] ?? v; c[i * 3 + 2] = v[2] ?? v; } g.setAttribute('color', new F32(c, 3)); return g; };
@@ -233,7 +256,7 @@ export class World {
 
   mat(n, o = {}) { this.iz.t.add(n);
     const key = n + JSON.stringify(o), ad = n; if (n == 'saman') { o = { ...o, wall: 4, color: 0xd8cfc0 }; n = 'cuval'; } if (this.mats.has(key)) return this.mats.get(key); const { tint, ic, wall, lm, ad: bina, ...rest } = o;
-    const m = new THREE.MeshStandardMaterial({ map: tex[`z_${n}_renk`] ?? null, normalMap: tex[`z_${n}_normal`] ?? null, roughness: ROUGH[n] ?? .93, metalness: METAL[n] ?? 0, vertexColors: true, ...rest }), orm = tex[`z_${n}_orm`]; if (orm) { m.roughnessMap = m.aoMap = orm; m.roughness = 1; m.userData.deep = DEEP[n]; m.userData.wall = WALL[n]; } m.userData.wall = wall ?? WALL[n]; if (tint) m.color.set(tint); gained(m.color, n); m.userData.tile = TILE[n] ?? 1; dress(m, false, ic, lm ? { t: models[bina ?? 'bn' + this.L.id].userData.isik, k: (this.L.lampK ?? 1) * (this.lampy ? 1 : .6) } : null); m.userData.doku = n; m.userData.bina = lm ? bina ?? 'bn' + this.L.id : null; this.mats.set(key, m); return m;
+    const m = new THREE.MeshStandardMaterial({ map: tex[`z_${n}_renk`] ?? null, normalMap: tex[`z_${n}_normal`] ?? null, roughness: ROUGH[n] ?? .93, metalness: METAL[n] ?? 0, vertexColors: true, ...rest }), orm = tex[`z_${n}_orm`]; if (orm) { m.roughnessMap = m.aoMap = orm; m.roughness = 1; m.userData.deep = DEEP[n]; m.userData.wall = WALL[n]; } m.userData.wall = wall ?? WALL[n]; if (tint) m.color.set(tint); gained(m.color, n); m.userData.tile = TILE[n] ?? 1; m.userData.doku = n; dress(m, false, ic, lm ? { t: models[bina ?? 'bn' + this.L.id].userData.isik, k: (this.L.lampK ?? 1) * (this.lampy ? 1 : .6) } : null); m.userData.bina = lm ? bina ?? 'bn' + this.L.id : null; this.mats.set(key, m); return m;
   }
 
   /* ---------- örneklenen nesneler ---------- */
@@ -286,7 +309,7 @@ export class World {
   ic(k) { return this.kind(k.name + '_ic', () => ({ ...k, name: k.name + '_ic', items: [], parts: k.parts.map(p => ({ geo: p.geo, mat: p.mat.isMeshStandardMaterial && !k.keep ? dress(p.mat.clone(), true, true) : p.mat })) })); }
   add(mat, geo, m, s, o = {}) {
     if (this.dis(s)) return geo; if (this.dry) { this.rnd(); this.rnd(); o.shade ?? this.rnd(); return geo; } // deneme geçişi: yalnız sayı sırası korunur
-    if (typeof mat == 'string') mat = this.mat(mat, this.inside(s) ? { ...o.mat, ic: 1 } : o.mat); const g = plain(geo.clone()); if (m) g.applyMatrix4(m); const t = 1 / (mat.userData.tile ?? 1), uv = g.attributes.uv, ox = this.rnd(), oy = this.rnd(); if (o.uv !== false) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * t + ox, uv.getY(i) * t + (o.fixV ? 0 : oy));
+    if (typeof mat == 'string') mat = this.mat(mat, this.inside(s) ? { ...o.mat, ic: 1 } : o.mat); let g = plain(geo.clone()); if (mat.map && o.uv !== false) g = duzUV(g, m ? OLC.setFromMatrixScale(m).toArray() : undefined); if (m) g.applyMatrix4(m); const t = 1 / (mat.userData.tile ?? 1), uv = g.attributes.uv, ox = this.rnd(), oy = this.rnd(); if (o.uv !== false) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * t + ox, uv.getY(i) * t + (o.fixV ? 0 : oy));
     const c = new THREE.Color(o.tint ?? 0xffffff).multiplyScalar((o.shade ?? this.rr(.9, 1.06)) * this.dim(s)); if (g.attributes.color) { const C = g.attributes.color; for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * c.r, C.getY(i) * c.g, C.getZ(i) * c.b); } else shadeG(g, () => [c.r, c.g, c.b]);
     if (o.as) { if (o.solid !== false) this.solid(g, new M4(), o.surf ?? 'rock', s, o.extra); return g; } // görünüşü Blender parçasından gelir, burada yalnızca vuruş yüzeyi kalır
     const key = (s / CH | 0) + '|' + mat.uuid; if (!this.bins.has(key)) this.bins.set(key, { mat, s: ((s / CH | 0) + .5) * CH, l: [], cast: o.cast ?? true }); this.bins.get(key).l.push(g);
@@ -440,7 +463,7 @@ const PX = LOW ? 560 : 700;
 /** modelin tabanındaki toprak plakasını atar */
 function cutLow(g, y) { const P = g.attributes.position, I = g.index.array, k = []; for (let i = 0; i < I.length; i += 3) if (Math.max(P.getY(I[i]), P.getY(I[i + 1]), P.getY(I[i + 2])) > y) k.push(I[i], I[i + 1], I[i + 2]); const n = new THREE.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]); n.setIndex(k); return n; }
 /** sıkıştırılmış köşe verisini birleştirmeye uygun kayan noktaya açar */
-const GET = ['getX', 'getY', 'getZ'], FL = new WeakMap(); export function floats(g) { if (FL.has(g)) return FL.get(g); const n = new THREE.BufferGeometry(), P = g.attributes.position.count, f = (a, w, k) => { const r = new Float32Array(P * w); for (let i = 0; i < P; i++) for (let j = 0; j < w; j++) r[i * w + j] = a[GET[j]](i) * k; return new F32(r, w); }; for (const [a, w, k] of [['position', 3, 1], ['normal', 3, 1], ['uv', 2, 1], ['color', 3, 255 / 200]]) if (g.attributes[a]) n.setAttribute(a, f(g.attributes[a], w, k)); n.setIndex(Array.from(g.index.array)); FL.set(g, n); return n; }
+const GET = ['getX', 'getY', 'getZ', 'getW'], FL = new WeakMap(); export function floats(g) { if (FL.has(g)) return FL.get(g); const n = new THREE.BufferGeometry(), P = g.attributes.position.count, f = (a, w, k) => { const r = new Float32Array(P * w); for (let i = 0; i < P; i++) for (let j = 0; j < w; j++) r[i * w + j] = a[GET[j]](i) * k; return new F32(r, w); }; for (const [a, w, k] of [['position', 3, 1], ['normal', 3, 1], ['uv', 2, 1], ['color', 3, 255 / 200]]) if (g.attributes[a]) n.setAttribute(a, f(g.attributes[a], w, k)); n.setIndex(Array.from(g.index.array)); FL.set(g, n); return n; }
 /** örnek verisinin yalnızca dolu kısmını ekran kartına yollar */
 const sent = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
 const DOLU = ['kont', 'silo']; // içi dolu, arkasını bütünüyle kapatan türler
