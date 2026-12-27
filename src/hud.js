@@ -1,4 +1,5 @@
 /* Ekran göstergeleri */
+import { Vector3 } from 'three';
 import { $ } from './utils.js';
 import { G, GUNS, P } from './state.js';
 import { camera } from './scene.js';
@@ -17,10 +18,17 @@ export const resetHud = () => { ht = 0; dirs.forEach(d => d.t = 0); };
 /* aynı değer yeniden yazılmaz: tarayıcı boşuna yerleşim ve boya hesaplamaz */
 const was = new Map(), put = (el, k, v) => { let m = was.get(el); if (!m) was.set(el, m = {}); if (m[k] !== v) { m[k] = v; if (k == 'textContent' || k == 'className') el[k] = v; else el.style[k] = v; } };
 const [topE, hpE, ammoE, nadeE, crossE, hurtE, gunE] = ['top', 'hp', 'ammo', 'nade', 'cross', 'hurt', 'silah'].map($);
+const gorevE = $('gorev'), isE = $('isaret'), isM = isE.lastElementChild, HV = new Vector3(); let gorevT = 0;
+/** görev yazısı ve gidilecek yerin ekrandaki işareti (kadraj dışındaysa kenarda ok) */
+function isaret(S) {
+  const h = S?.hedef, on = !!h && G.state == 'play'; put(gorevE, 'opacity', on ? 1 : 0); put(isE, 'opacity', on ? 1 : 0); if (!on) return; put(gorevE, 'textContent', S.gorev); put(isE, 'className', h.renk || ''); HV.set(h.x, h.y, h.z); const d = HV.distanceTo(camera.position); HV.project(camera); const arka = HV.z > 1, w = innerWidth, k = innerHeight; let x = HV.x * (arka ? -1 : 1), y = HV.y * (arka ? -1 : 1); const dis = arka || Math.abs(x) > .9 || Math.abs(y) > .8;
+  if (dis) { const m = Math.max(Math.abs(x) / .9, Math.abs(y) / .72, 1e-3); x /= m; y /= m; } put(isE, 'transform', `translate(${((x * .5 + .5) * w).toFixed(1)}px,${((.5 - y * .5) * k).toFixed(1)}px)`); put(isM, 'textContent', Math.round(h.m ?? d) + ' m');
+}
 export function updateHud(dt) {
   const alive = G.enemies.filter(e => !e.dead), boss = alive.find(e => e.type == 'boss');
-  if (G.story) { const S = G.story, m = Math.max(0, Math.min(S.W.len, Math.round(S.s))); put(topE, 'textContent', `${S.place.name} · ${m} / ${S.W.len} m · Kalan düşman ${S.squad.left} / ${S.squad.total}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
+  if (G.story) { const S = G.story; put(topE, 'textContent', `Bölge ${S.sira + 1} / ${S.pay.length}: ${S.ad} · Kalan düşman ${S.squad.left} / ${S.squad.total}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : '')); }
   else put(topE, 'textContent', `Bölüm ${G.level + 1} · Dalga ${Math.max(G.wave, 1)}/3 · Düşman ${G.queue.length + alive.length} · Skor ${G.score}` + (boss ? ` · Komutan %${Math.ceil(boss.hp / boss.max * 100)}` : ''));
+  isaret(G.story);
   put(hpE, 'width', P.hp + '%'); put(hpE, 'background', P.hp < 35 ? '#ff4d3d' : '#5fe07a');
   put(ammoE, 'textContent', P.reload > 0 && !GUNS[P.wp].tek ? '…' : `${P.ammo} / ${GUNS[P.wp].mag}`); put(ammoE, 'className', P.ammo <= (GUNS[P.wp].tek ? 1 : 6) && P.reload <= 0 ? 'low' : ''); put(gunE, 'textContent', GUNS[P.wp].name);
 

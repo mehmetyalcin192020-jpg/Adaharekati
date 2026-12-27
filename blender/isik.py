@@ -11,7 +11,7 @@ from mathutils import Vector as V
 from mathutils.bvhtree import BVHTree
 import binalar as B
 from yapi import rgb
-KARE, TAVAN, SPP = 1024, 12., 24 if '--hizli' not in sys.argv else 6
+KARE, TAVAN, SPP = 1280 if 'anapisir' in sys.argv[0] else 1024, 12., (16 if "anapisir" in sys.argv[0] else 24) if '--hizli' not in sys.argv else 4
 OUT = os.environ.get('CIKTI', B.TEXD)
 
 def yuzler(me):
@@ -42,7 +42,7 @@ def haritala(me, isik):
         for i in range(len(F)): s.setdefault(kok(i), []).append(i)
         for l in s.values():
             r = np.r_[R[l][:, :2].min(0), R[l][:, 2:].max(0)]; al = A[[F[i] for i in l]].sum()
-            if al > .07: P_.append(dict(f=[F[i] for i in l], u=u, v=v, r=r, n=N[F[0]], d=float(C[F[0]] @ N[F[0]])))
+            if al > (.15 if KARE > 1024 else .07): P_.append(dict(f=[F[i] for i in l], u=u, v=v, r=r, n=N[F[0]], d=float(C[F[0]] @ N[F[0]])))
     yog = 48.
     while True:
         for p in P_: p['w'] = max(2, int(np.ceil((p['r'][2] - p['r'][0]) * yog)) + 1); p['h'] = max(2, int(np.ceil((p['r'][3] - p['r'][1]) * yog)) + 1)
@@ -117,7 +117,7 @@ def isle(b, gok, W1):
     kod = lambda e: np.concatenate([np.sqrt(np.clip(e[..., :3] / np.maximum(TAVAN, e[..., :3].max(-1, keepdims=True)), 0, 1)), np.sqrt(np.clip(e[..., 3:], 0, 1))], -1); KV = np.zeros((len(me.loops), 4), np.float32); KV[kose] = kod(K)[geri]
     print('  ', b.name, 'nokta', len(X), 'kapalı', kapali.mean().round(2), 'lamba ort', E[:m, :3].mean().round(2), 'gök ort', E[:m, 3].mean().round(2), round(time.time() - t0), 'sn', flush=True); return UV, KV, kod(H)
 
-def yaz(no, bs, D):
+def yaz(no, bs, D, ad=None):
     """binalar.py çıktısındaki köşe sırasını bozmadan ek verili ağ yazar"""
     S = [b.veri for b in bs]; T = []
     for b, (UV, KV, H) in zip(bs, D):
@@ -129,7 +129,7 @@ def yaz(no, bs, D):
                 if len(L): q = np.concatenate([np.round(X[L], 4), np.round(uv[L], 3), np.round(NN[L] * 127), np.clip(np.round(ton[L, :3] * 200), 0, 255), u[L], k[L]], 1).astype(np.float32); a, inv = np.unique(q, axis=0, return_inverse=True); yield m, a, inv.ravel()
         T.append(veri)
     im = np.concatenate([np.concatenate([H[..., :3], np.repeat(H[..., 3:], 3, -1)], 1) for _, _, H in D], 0); f = io.BytesIO(); Image.fromarray(np.round(im * 255).astype(np.uint8)).save(f, 'WEBP', quality=90, method=6)
-    yol = os.path.join(OUT, f'bn{no}.gltf.json'); kay = B.TEXD; import yapi; yapi.yaz(yol, bs, T, base64.b64encode(f.getvalue()).decode()); print('  harita', len(f.getvalue()) // 1024, 'KB')
+    yol = os.path.join(OUT, f'{ad or "bn" + str(no)}.gltf.json'); kay = B.TEXD; import yapi; yapi.yaz(yol, bs, T, base64.b64encode(f.getvalue()).decode()); print('  harita', len(f.getvalue()) // 1024, 'KB')
     if '--png' in sys.argv: Image.fromarray(np.round(im * 255).astype(np.uint8)).save(f'{OUT}/bn{no}_isik.png')
 
 if __name__ == '__main__':

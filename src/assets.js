@@ -59,6 +59,11 @@ export async function loadAssets(onProgress, anisotropy = 4, onModel) {
 const SDIR = './assets/story/', pack = new Map();
 /** birlikte yüklenen küçük modeller, silahlar ordu başına, tek dosyada (blender/paket.py) */
 const SILAH = { mp40: 'silah_al', kar98: 'silah_al', mg42: 'silah_al', type96: 'silah_ja', type99: 'silah_ja', type100: 'silah_ja', thompson: 'silah_abd', m1897: 'silah_abd', sten: 'silah_ing', enfield: 'silah_ing', ppsh: 'silah_sov', mosin: 'silah_sov', cam1: 'cam', cam2: 'cam' };
+/** kal'da olmayan paketleri bellekten atar. @returns atılanların adları */
+export function dropPack(kal) { const l = []; for (const [n, drop] of pack) if (!kal.has(n)) { drop(); pack.delete(n); l.push(n); } return l; }
+const adres = n => SDIR + (/^(z_|gok|kargok)/.test(n) ? n + '.webp' : (SILAH[n] ?? n) + (SILAH[n] ? '.json' : '.gltf.json')), ondeki = new Set();
+/** dosyaları tarayıcının önbelleğine indirir: bölge değişirken ağ beklenmez */
+export function prefetch(names) { for (const n of names) if (!pack.has(n) && !ondeki.has(n)) { ondeki.add(n); fetch(adres(n), { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => ondeki.delete(n)); } }
 export async function loadPack(names, texs, onProgress, anisotropy = 4) {
   const want = new Set([...names, ...texs]); for (const [n, drop] of pack) if (!want.has(n)) { drop(); pack.delete(n); }
   let done = 0; const list = [...want].filter(n => !pack.has(n)), tick = () => onProgress?.(++done / list.length); if (!list.length) onProgress?.(1);

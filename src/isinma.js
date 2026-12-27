@@ -17,8 +17,8 @@ const draw = () => { camera.updateMatrixWorld(); followSun(); render(G.time, 0, 
 export function warm() {
   const W = G.story?.W, p = camera.position.clone(), yaw = camera.rotation.y, back = [];
   if (W) { // yol boyunca duraklar: her bölgenin malzemeleri
-    const last = W.last; for (let s = 2; s < W.len; s += 70) { const q = W.path.at(s, 0, {}); camera.position.set(q.x, W.floor(q.x, q.z) + 1.7, q.z); camera.rotation.set(0, q.a, 0); camera.updateMatrixWorld(); W.last = { s, w: s, x: 0, z: 0, yaw: 0 }; W.update(camera.position, q.a, true); draw(); }
-    camera.position.copy(p); camera.rotation.set(0, yaw, 0); camera.updateMatrixWorld(); W.last = null; W.update(p, yaw, true); W.last ??= last;
+    const last = W.last, S = G.story, bak = (x, y, z, a) => { camera.position.set(x, y, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); S.update(0); draw(); }; for (const j of S.B.nav ? [.15, .5, .85].map(k => S.B.nav.hucre[S.B.nav.sayi * k | 0]) : []) { const q = S.B.nav.yer(j); bak(q.x, q.y + 1.6, q.z, S.B.a); } for (let s = 2; s < W.len; s += 60) { const q = W.path.at(s, 0, {}); camera.position.set(q.x, W.floor(q.x, q.z) + 1.7, q.z); camera.rotation.set(0, q.a, 0); camera.updateMatrixWorld(); W.last = { s, w: s, x: 0, z: 0, yaw: 0 }; S.update(0); draw(); }
+    camera.position.copy(p); camera.rotation.set(0, yaw, 0); camera.updateMatrixWorld(); W.last = last ? { ...last, w: -99 } : null; S.update(0);
   } else { camera.updateMatrixWorld(); updateTiers(camera, true); }
   const c = Math.cos(yaw), s = Math.sin(yaw); for (const { b, l, i } of actors()) { const x = (i - 1.5) * 1.2; b.root.position.set(p.x + x * c - 5 * s, P.y - 1.7, p.z - x * s - 5 * c); b.root.updateMatrixWorld(true); l.position.set(p.x + i * .5 * c - 6 * s, P.y, p.z - i * .5 * s - 6 * c); scene.add(b.root, l); }
   scene.traverse(o => { // gizli duran efektler (iz mermisi, patlama, kan, delikler) da bir karede çizilsin
@@ -30,4 +30,8 @@ export function warm() {
 
 const off = new THREE.WebGLRenderTarget(1, 1);
 /** gölgelendiricileri derletir: sonucu beklemez. Sahne ekrana değil dokuya çizildiği için hedef de doku olmalı, yoksa kullanılmayan kopyalar üretir */
-export function precompile() { const t = renderer.getRenderTarget(); renderer.setRenderTarget(off); renderer.compile(scene, camera); renderer.setRenderTarget(t); }
+export function precompile(g = scene) { const t = renderer.getRenderTarget(); renderer.setRenderTarget(off); renderer.compile(g, camera, scene); renderer.setRenderTarget(t); }
+/** derlenmeyi bekleyen gölgelendirici kalmadı mı */
+export const derlendi = () => renderer.info.programs.every(p => p.isReady());
+/** Mekânda kullanılan gölgelendiriciler bölge silinince atılmasın: sonraki bölgede yeniden derlenmez */
+const bagli = new Set(); export function sabitle() { for (const p of renderer.info.programs) if (!bagli.has(p)) { bagli.add(p); p.usedTimes++; } }

@@ -42,7 +42,7 @@ const buzz=ms=>{if(isTouch)try{navigator.vibrate?.(ms);}catch(e){}};
 export function hurt(d,src){
  if(G.state!='play')return;P.hp-=d*EASE.damage;P.hurt=1;P.since=0;P.shake=Math.max(P.shake,.16);sfx.hurt();buzz(35);
  if(src){const a=Math.atan2(src.x-camera.position.x,src.z-camera.position.z)-P.yaw;damageFrom(src);RC.punch.kick(-Math.cos(a)*.5);RC.tilt.kick(Math.sin(a)*.8);}
- if(P.hp<=0){P.hp=0;if(G.story){showMenu('dead','YARALANDIN','Son güvenli noktadan sürdürürsün. Temizlediğin düşmanlar geri gelmez.','Sürdür');return;}saveBest();showMenu('dead','ŞEHİT DÜŞTÜN','Bu adayı yeniden deneyebilirsin. Skor sıfırdan başlar.','Bölümü tekrar oyna');}
+ if(P.hp<=0){P.hp=0;if(G.story){showMenu('dead','YARALANDIN','Bu bölgenin başından sürdürürsün. Temizlediğin bölgeler temiz kalır.','Sürdür');return;}saveBest();showMenu('dead','ŞEHİT DÜŞTÜN','Bu adayı yeniden deneyebilirsin. Skor sıfırdan başlar.','Bölümü tekrar oyna');}
 }
 export function saveBest(){G.best=Math.max(G.best,G.score);try{localStorage.setItem('adaBest',G.best);}catch(e){}}
 /* sağlık çantası: küçük askerî sandık, üstünde ve yanlarında yeşil zeminde beyaz artı */
@@ -56,12 +56,12 @@ function medkit(){
  return g;}
 export function kill(e,part,dir,blast=0,src=null,shot=0){
  const headshot=part=='head',pts=e.t.score*(headshot?2:1);G.score+=pts;die(e,dir,part,blast,src,shot);scorePop(pts,headshot);
- const sq=G.story?.squad;if(sq)sq.kills++;
+ const sq=e.squad;if(sq)sq.kills++;
  if(sq?!sq.left:!G.queue.length&&!G.enemies.some(o=>!o.dead))G.slow=.7; // dalganın son düşmanı: ağır çekim
  sfx.kill(headshot);RC.fov.kick(headshot?-16:-9);G.stop=Math.max(G.stop,headshot?.085:.05); // kısacık donma: vuruşun ağırlığı
  if(headshot)msg('KAFADAN!',.7);
  if(Math.random()<(sq?.3:.22)){const g=medkit();
-  g.userData.y=G.floorY(e.g.position.x,e.g.position.z);g.position.set(e.g.position.x,g.userData.y+.5,e.g.position.z);scene.add(g);G.pickups.push(g);}
+  g.userData.y=G.floorY(e.g.position.x,e.g.position.z,e.g.position.y);g.position.set(e.g.position.x,g.userData.y+.5,e.g.position.z);scene.add(g);G.pickups.push(g);}
 }
 const dir=new THREE.Vector3(),dir2=new THREE.Vector3(),nrm=new THREE.Vector3(),end=new THREE.Vector3();
 /** kameradan merminin gittiği yön: a açısında, r sapmayla */
@@ -164,5 +164,5 @@ $('go').onclick=()=>{audio();if(storyGo())return;
  if(G.state=='menu'){G.score=0;startLevel(G.level);}else if(G.state=='dead'){G.score=0;startLevel(G.level);}
  else if(G.state=='next')startLevel(G.level+1);else if(G.state=='win'){G.score=0;startLevel(0);}
  play();};
-$('restart').onclick=()=>{audio();if(G.story){restartPlace();play();return;}G.score=0;startLevel(0);play();};
+$('restart').onclick=()=>{audio();if(G.story){if(restartPlace())play();return;}G.score=0;startLevel(0);play();};
 export function pause(){if(G.state=='play')showMenu('pause','DURAKLATILDI',G.story?G.story.place.name:`Bölüm ${G.level+1}: ${LEVELS[G.level].name}`,'Devam et');}

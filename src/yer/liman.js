@@ -8,20 +8,18 @@ const sip = K => [(s, l) => K.konteyner(s, l, PI / 2, { len: 4.4 }), (s, l) => K
 export default {
   name: 'Saint-Nazaire', tarih: '28 Mart 1942, 01.34', yer: 'Loire ağzı, Fransa', ordu: 'komando', dusman: 'al',
   desc: 'HMS Campbeltown havuz kapağına bindirdi. Işıldaklar altında karaya çık, limanı işlemez hâle getir ve tersaneye ulaş.',
-  turns: [[120, 36], [120, -60], [90, 52], [110, -48], [100, 58], [100, -62], [110, 40]],
-  models: ['vinc2', 'gemi', 'flak88', 'makara', 'vagon1', 'lamba', 'silo', 'su_kulesi', 'kamyon', 'torba', 'bidon', 'lamba2', 'buharli'], texs: ['asfalt', 'beton', 'bduvar', 'oluklu', 'pas', 'sac', 'tahta', 'ftugla', 'cakilz', 'cuval', 'tugla'],
-  disc: .08, env: 1.7, lift: [0, .003, .012], con: 1.03, bloom: .32, dust: [.35, .4, .5], lampK: 2.6, wet: .2,
+  models: ['vinc2', 'gemi', 'flak88', 'makara', 'vagon1', 'lamba', 'silo', 'su_kulesi', 'kamyon', 'torba', 'bidon', 'lamba2', 'buharli'], texs: ['badana', 'asfalt', 'beton', 'bduvar', 'oluklu', 'pas', 'sac', 'tahta', 'ftugla', 'cakilz', 'cuval', 'tugla', 'siva', 'kiremit', 'tas'],
+  disc: .08, lift: [0, .003, .012], con: 1.03, bloom: .32, dust: [.35, .4, .5], lampK: 2.6, wet: .2,
   sky: 'kapali', skySun: .5986, az: -140, el: 34, skyGain: .22, skyTint: [.8, .92, 1.15], haze: [.036, .048, .07], sun: 0xa9c4ff, int: .8, hemi: 2.1, hemiC: [.4, .52, .85], fog: [25, 240], exp: 1.6, sat: .95, vig: .42, cloud: 0, sand: 0x9a968c, surf: 'rock', lamps: true, view: 200, grime: .5, tuft: 0x9aa060, rockC: 0xb0aca4, env: 2.4,
   ground: { a: 'asfalt', b: 'beton', c: 'bduvar', ca: 0xb8b4ac, cb: 0xc4c0b6, sa: 4, sb: 4, sc: 3, puddle: .25, ra: .9 }, water: { seaA: 0x16323a, seaB: 0x06141e, spark: 1, waves: .45 }, verge: (s, l, a, b) => l < a + 2.2 ? 1 : 0, bump: .05,
-  base: () => 1.3, side: [rihtim(-6.5), duz(0, 50, .1)],
-  bina: [['gumruk', 100, 1], ['limanofis', 215, 1], ['limanofis', 420, -1], ['gumruk', 560, 1], ['gumruk', 900, 1], ['limanofis', 1010, -1], ['limanofis', 1395, 1], ['gumruk', 1510, 1], ['limanofis', 1595, 1]],
-  zones: [
-    ['rihtim', 330, { name: 'Normandie havuzu', w: [9, 10], rough: 0 }],
-    ['labirent', 360, { name: 'Yük sahası', w: 8, rough: .3, side: [duz(0, 50, .1), duz(0, 50, .1)], verge: v0 }],
-    ['ambar', 130, { name: 'Rıhtım ambarı', w: 10, rough: 0, side: [duz(0, 50, .1), duz(0, 50, .1)], roofed: true, dark: .3, verge: v0 }],
-    ['ray', 270, { name: 'Yük istasyonu', w: 10, rough: .5, side: [duz(0, 50, .1), duz(0, 50, .1)], verge: v0 }],
-    ['mendirek', 250, { name: 'Eski mendirek', w: 5, rough: 0, side: [(s, o) => -o * .75 < -7 ? -7 : -o * .75, (s, o) => -o * .75 < -7 ? -7 : -o * .75], verge: () => 1 }],
-    ['tersane', 310, { name: 'Penhoët tersanesi', w: 11, rough: .5, side: [rihtim(-6.5), duz(0, 50, .1)] }],
+  side: [rihtim(-6.5), duz(0, 50, .1)],
+  bolge: [
+    { ad: 'Normandie havuzu', ana: 'Pompa binası', gir: 'Pompa binasına gir', ic: 'Pompa katlarından dolan', cik: 'Arka kapıdan yük sahasına çık', len: 235, turns: [[55, 24], [60, -26]], base: () => 1.3, side: [rihtim(-6.5), duz(0, 50, .1)], set: 0, cephe: { m: 'ftugla' }, yollar: [[60, 130, 1, 3.6, 0, 'konteyner']], bina: [['gumruk', 165, 1]],
+      zones: [['rihtim', 235, { name: 'Normandie havuzu', w: [9, 11], rough: 0 }]] },
+    { ad: 'Penhoët tersanesi', ana: 'Kuru havuzdaki yük gemisi', gir: 'Borda kapısından gemiye gir', ic: 'Makine dairesinden dolan, gemiyi temizle', cik: 'Baş kapıdan iskeleye çık', len: 240, son: false, turns: [[60, -26], [55, 28]], side: [duz(0, 50, .1), duz(0, 50, .1)], set: 0, cephe: { m: 'oluklu' }, yollar: [[30, 92, -1, 3.4, 0, 'konteyner'], [146, 214, 1, 3.4, 1.2, 'duvar']],
+      zones: [['labirent', 110, { name: 'Yük sahası', w: 9, rough: .3, verge: v0 }], ['tersane', 130, { name: 'Penhoët tersanesi', w: 15, rough: .5 }]] },
+    { ad: 'Yük istasyonu', ana: 'Denizaltı üssü', gir: 'Üssün demir kapısından gir', ic: 'Üssü temizle', cik: 'Uçaksavar damına çık', len: 235, bas: false, turns: [[60, 26], [50, -26]], side: [duz(0, 50, .1), duz(0, 50, .1)], set: 0, cephe: { m: 'bduvar' }, yollar: [[44, 106, 1, 3.4, 0, 'konteyner'], [140, 206, -1, 3.4, 1.2, 'duvar']],
+      zones: [['ray', 125, { name: 'Yük istasyonu', w: 10, rough: .5, verge: v0 }], ['labirent', 110, { name: 'Bunker sahası', w: 10, rough: .3, verge: v0 }]] },
   ],
   build: {
     rihtim(a, b, K, W) {

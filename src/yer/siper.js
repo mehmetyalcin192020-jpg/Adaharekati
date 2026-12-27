@@ -9,19 +9,17 @@ const cephe = (a, b, K, W, m = 5) => {
 export default {
   name: 'Anzio Köprübaşı', tarih: 'Şubat 1944', yer: 'Lazio, İtalya', ordu: 'abd', dusman: 'al',
   desc: 'Köprübaşı haftalardır çamura saplandı. Yağmur altındaki siperlerden çık, tarafsız bölgeyi geç ve Cisterna çiftliklerini al.',
-  turns: [[60, -38], [100, 62], [90, -70], [90, 55], [100, -58], [100, 64], [90, -46], [80, 30]],
-  models: ['torba', 'olu_cam', 'sherman', 'panzer4', 'cip', 'flak88', 'kamyon', 'cadir', 'yikik3', 'kutuk2', 'siginak', 'kule'], texs: ['camur', 'tahta', 'pas', 'bduvar', 'beton', 'tugla', 'oluklu', 'siva', 'sac', 'cuval', 'kiremit', 'cakilz', 'tas'],
+  models: ['torba', 'olu_cam', 'sherman', 'panzer4', 'cip', 'flak88', 'kamyon', 'cadir', 'yikik3', 'kutuk2', 'siginak', 'kule'], texs: ['badana', 'camur', 'tahta', 'pas', 'bduvar', 'beton', 'tugla', 'oluklu', 'siva', 'sac', 'cuval', 'kiremit', 'cakilz', 'tas', 'parke'],
   sky: 'kargok', skySun: .6201, az: -118, el: 24, skyGain: .78, skyTint: [.95, 1, 1.04], haze: [.40, .43, .45], sun: 0xe6e9ea, disc: 0, int: 1.9, hemi: 2.85, hemiC: [.62, .7, .8], env: 2.3, fog: [12, 150], exp: 1.7, sand: 0x5b5042, sat: .82, con: 1.0, vig: .42, dust: [.6, .6, .58], weather: 'yagmur', wet: .3, grime: .3, tuft: 0x8b8a58, lamps: true, lampK: 1.4, rockC: 0x9a938a, view: 165,
   ground: { a: 'camur', b: 'camur', c: 'camur', ca: 0xb9a68e, cb: 0x8f8a6c, cc: 0xa89478, sa: 3, sb: 4.2, sc: 4, puddle: 1 }, verge: kenarli(1), bump: .3,
   side: [duz(4, 26, 1), duz(4, 26, 1)],
-  bina: [['ahir', 120, 1], ['ciftlikevi', 645, 1], ['ahir', 775, -1], ['ciftlikevi', 1160, -1], ['ciftlikevi', 1225, 1], ['ahir', 1315, -1], ['ahir', 1480, 1]],
-  zones: [
-    ['geri', 210, { name: 'Via Anziate gerisi', w: 9, rough: 1.5, side: [yamac(4, 18), yamac(5, 18)], verge: izli() }],
-    ['hat', 330, { name: 'Birinci siper', w: 2.6, rough: .4, side: [siper(2.1), siper(2.1)], verge: v0 }],
-    ['tarafsiz', 300, { name: 'Tarafsız bölge', w: 13, rough: 2, floor: cukur(13, 3.4, 1), verge: v0 }],
-    ['karsi', 260, { name: 'Alman siperleri', w: 3, rough: .4, side: [siper(2.2), siper(2.2)], verge: v0 }],
-    ['ciftlik', 260, { name: 'Cisterna çiftlikleri', w: 11, rough: 1.5, side: [yamac(4, 20, 1.2, 8), yamac(5, 20, 1.2, 8)] }],
-    ['koru', 290, { name: 'Padiglione korusu', w: 9, rough: 2, side: [yamac(6, 18), yamac(6, 18)], floor: cukur(29, 2.6, .6) }],
+  bolge: [
+    { ad: 'Birinci siper hattı', ana: 'Podere 47 çiftlik evi', gir: 'Çiftlik evine gir', ic: 'Evi temizle, üst kattan dolan', cik: 'Mahzenden dışarı çık', cokme: true, len: 235, turns: [[50, -30], [55, 36]], side: [duz(4, 26, 1), duz(4, 26, 1)], yollar: [[132, 204, 1, 3.4, 0, 'duvar'], [128, 190, -1, 3, 1.2, 'torba']],
+      zones: [['hat', 110, { name: 'Birinci siper', w: 3, rough: .4, side: [siper(2.1), siper(2.1)], verge: v0 }], ['ciftlik', 125, { name: 'Çiftlik yolu', w: 10, rough: 1.5, side: [yamac(4, 20, 1.2, 8), yamac(5, 20, 1.2, 8)] }]] },
+    { ad: 'Tarafsız bölge', ana: 'Büyük ahır', gir: 'Ahıra gir', ic: 'Ahırı ve samanlığı temizle', cik: 'Samanlık kapısından çık', len: 235, turns: [[45, 34], [60, -34]], side: [duz(4, 26, 1), duz(4, 26, 1)], yollar: [[60, 130, -1, 3.4, -1.1, 'torba'], [140, 206, 1, 3.4, 1.1, 'kaya']],
+      zones: [['tarafsiz', 235, { name: 'Tarafsız bölge', w: 15, rough: 2, floor: cukur(13, 3.4, 1), verge: v0 }]] },
+    { ad: 'Alman siperleri', ana: 'Aprilia kulesi', gir: 'Belediye kulesine gir', ic: 'Kuleyi kat kat temizle', cik: 'Kulenin damına çık', len: 240, turns: [[50, -28], [55, 30]], side: [duz(4, 26, 1), duz(4, 26, 1)], yollar: [[134, 204, -1, 3.4, 0, 'duvar'], [36, 92, 1, 2.6, 0, 'torba']],
+      zones: [['karsi', 112, { name: 'Alman siperleri', w: 3.2, rough: .4, side: [siper(2.2), siper(2.2)], verge: v0 }], ['ciftlik', 128, { name: 'Aprilia yıkıntıları', w: 11, rough: 1.5, side: [yamac(4, 20, 1.2, 8), yamac(5, 20, 1.2, 8)] }]] },
   ],
   build: {
     geri(a, b, K, W) {

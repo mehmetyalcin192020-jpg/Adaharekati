@@ -22,7 +22,7 @@ import { fps } from './fps.js';
 import { reactHit, spawn, updateEnemy, collide, ray, gone, canSee } from './enemies.js';
 import { msg, startWave, startLevel, saveBest, showMenu, menuInfo, shoot, loaded, swapGun } from './game.js';
 import { updateHud } from './hud.js';
-import { closeStory, buildPlace, choose } from './story.js';
+import { closeStory, buildPlace, choose, bolgeAc } from './story.js';
 import { updateLook } from './input.js';
 import { cast } from './bvh.js';
 
@@ -44,7 +44,7 @@ function updatePlayer(dt) {
   if (P.low && (P.sprint || P.air || P.taps)) P.low = false; P.duck += ((P.low ? 1 : 0) - P.duck) * (1 - Math.exp(-dt * 13));
   const sp = (P.aim ? 3 : P.low ? 2.8 : P.sprint ? 8.5 : 5.5) * dt, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
   const cam = camera.position, ox = cam.x, oz = cam.z, feet = P.y - 1.7;
-  cam.x += (x * c + z * s) * sp; cam.z += (-x * s + z * c) * sp; collide(cam, .45, G.story ? feet - G.groundY(ox, oz) : feet, 12 * dt);
+  cam.x += (x * c + z * s) * sp; cam.z += (-x * s + z * c) * sp; collide(cam, .45, feet, 12 * dt);
   /* havada ya da bir şeyin üstündeyken engel, nesnenin gerçek yüzeyidir: alçaksa üstüne çıkılır, yüksekse durdurur */
   const high = feet > .02 || P.vy > 0; let floor = 0;
   if (G.story) floor = floorStory(cam.x, cam.z, feet);
@@ -130,4 +130,4 @@ menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.t
 loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
   loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
-window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, canSee, ray, shadowDirty, doku, havuz, cast };
+window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast };

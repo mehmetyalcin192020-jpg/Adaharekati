@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 
 DIR = os.path.dirname(os.path.abspath(__file__)); TEXD = os.path.join(DIR, '../public/assets/story')
 PI = math.pi
-TILE = dict(tugla=2, siva=3.2, bduvar=3, oluklu=2.4, pas=2.4, tahta=2.2, kiremit=2.6, cuval=.7, sac=1.6, ftugla=2.2, tas=2.6, kaya=5, beton=4, kizil=1)
+TILE = dict(tugla=2, siva=3.2, badana=3.6, bduvar=3, oluklu=2.4, pas=2.4, tahta=2.2, kiremit=2.6, cuval=.7, sac=1.6, ftugla=2.2, tas=2.6, kaya=5, beton=4, kizil=1)
 def rgb(h): return tuple(((h >> s) & 255) / 255 for s in (16, 8, 0))
 def dogrusal(c, m): g = 1.7 if m[:3] in ('duz', 'isi') else .8; return tuple(max(0, v) ** g for v in c) # dokulu yüzeyde renk yalnızca hafifçe boyar
 def mul(c, k): return tuple(v * k for v in c)
@@ -30,6 +30,8 @@ class Bina:
         for q in [(-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z), (-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)]: P.extend(m @ V(q))
         for a, c, d, e in [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]: I.extend([b + a, b + c, b + d, b + a, b + d, b + e])
     def block(s, x, y, hx, hy, tall, rz=0): s.col.append([round(v, 3) for v in (x, y, hx, hy, tall, rz)])
+    def duvar_engel(s, x, y, hx, hy, z0, z1, rz):
+        if z0 < 1.2 and z1 > .3: s.block(x, y, hx, hy, z1, rz)
     def box(s, c, size, mat, tint=(1, 1, 1), rot=(0, 0, 0), bev=0, hit=None, col=False, grain=None, sub=0, sh=.08):
         """c: tabanın ortası. grain: doku damarının izlediği eksen; sub: gölge için bölme aralığı"""
         if isinstance(tint, int): tint = rgb(tint)
@@ -82,9 +84,10 @@ class Bina:
         """p noktasında d yönüne bakan küçük perçin başı"""
         q = V(d).to_track_quat('Z', 'Y').to_euler(); s.cyl(p, R, R * .5, 'duz', tint, tuple(q), n=8, r2=R * .6)
     def icte(s, c): return abs(c[0]) < s.W / 2 - .25 and abs(c[1]) < s.D / 2 - .25 and .02 < c[2] < 2.75 # bina içindeki parça: üstüne kar yağmaz
+    def kenar_say(s, n, r): return n if r < .012 else max(10, n * 2) if r < .05 else max(24, n * 2)
     def cyl(s, c, r, h, mat, tint=(1, 1, 1), rot=(0, 0, 0), n=10, r2=None, hit=None, col=False, cap=True):
         if isinstance(tint, int): tint = rgb(tint)
-        s.ic, eski = s.ic or s.icte(c), s.ic; t = mul(tint, 1 + s.r.uniform(-.06, .06)); r2 = r if r2 is None else r2; n = n if r < .012 else max(10, n * 2) if r < .05 else max(24, n * 2); m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); A = [(math.cos(i / n * 2 * PI), math.sin(i / n * 2 * PI)) for i in range(n)]
+        s.ic, eski = s.ic or s.icte(c), s.ic; t = mul(tint, 1 + s.r.uniform(-.06, .06)); r2 = r if r2 is None else r2; n = s.kenar_say(n, r); m = M.Translation(V(c)) @ Euler(rot).to_matrix().to_4x4(); A = [(math.cos(i / n * 2 * PI), math.sin(i / n * 2 * PI)) for i in range(n)]
         q = 2 * PI * r / n; f = min(.008, h * .2, min(r, r2) * .25) if cap and min(r, r2) > .012 else 0
         halka = lambda R, z: [s.bm.verts.new(m @ V((a * R, b * R, z))) for a, b in A]
         for R0, z0, R1, z1 in ([(r - f, 0, r, f)] if f else []) + [(r, f, r2, h - f)] + ([(r2, h - f, r2 - f, h)] if f else []):
@@ -133,7 +136,7 @@ class Bina:
                 q = j
                 while q < len(p) and p[q]: q += 1
                 c = P((X[i] + X[k]) / 2, (Zs[j] + Zs[q]) / 2, 0); sz = (X[k] - X[i], t, Zs[q] - Zs[j]); s.hitbox(M.Translation(c) @ M.Rotation(rz, 4, 'Z'), sz, surf)
-                if Zs[j] + z0 < 1.2 and Zs[q] + z0 > .3: s.block(c.x, c.y, sz[0] / 2, t / 2, Zs[q] + z0, rz)
+                s.duvar_engel(c.x, c.y, sz[0] / 2, t / 2, Zs[j] + z0, Zs[q] + z0, rz)
                 j = q
             i = k
     def odalar(s, h, t, out, inn=None, on=(), arka=(), sol=(), sag=(), W=None, D=None, **k):
@@ -356,7 +359,7 @@ class Bina:
 def malzeme(n):
     m = bpy.data.materials.get(n)
     if m: return m
-    m = bpy.data.materials.new(n); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .85; k = n.replace('_ic', ''); c = nt.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'ton'; f = os.path.join(TEXD, f'z_{k}_renk.webp')
+    m = bpy.data.materials.new(n); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .85; k = n.replace('_ic', '').replace('_es', ''); c = nt.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'ton'; f = os.path.join(TEXD, f'z_{k}_renk.webp')
     if k == 'isik': nt.links.new(c.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 4
     elif os.path.exists(f):
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f, check_existing=True); mp = nt.nodes.new('ShaderNodeMapping'); u = nt.nodes.new('ShaderNodeUVMap'); mp.inputs['Scale'].default_value = (1 / TILE.get(k, 1),) * 3; nt.links.new(u.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], t.inputs[0]); x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; nt.links.new(t.outputs[0], x.inputs[6]); nt.links.new(c.outputs[0], x.inputs[7]); nt.links.new(x.outputs[2], b.inputs['Base Color'])
@@ -382,7 +385,7 @@ def yaz(path, bs, veri=None, isik=None):
             n = np.zeros((len(u), 4), np.int8); n[:, :3] = u[:, 5:8]; c = np.full((len(u), 4), 255, np.uint8); c[:, :3] = u[:, 8:11]; pr.append(dict(attributes=dict(POSITION=acc(u[:, :3].astype(np.float32), 5126, 'VEC3', 34962, mm=True), TEXCOORD_0=acc(u[:, 3:5].astype(np.float32), 5126, 'VEC2', 34962), NORMAL=acc(n[:, :4], 5120, 'VEC3', 34962, True), COLOR_0=acc(c, 5121, 'VEC4', 34962, True), **(dict(TEXCOORD_1=acc(u[:, 11:13].astype(np.uint16), 5123, 'VEC2', 34962, True), _ISIK=acc(u[:, 13:17].astype(np.uint8), 5121, 'VEC4', 34962, True)) if veri else {})), indices=acc(ix.astype(np.uint32 if len(u) > 65535 else np.uint16), 5125 if len(u) > 65535 else 5123, 'SCALAR', 34963), material=mat(m)))
         for sf, (P, I) in b.hit.items(): p = np.array(P, np.float32).reshape(-1, 3); p = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1).astype(np.float32); pr.append(dict(attributes=dict(POSITION=acc(p.copy(), 5126, 'VEC3', 34962, mm=True)), indices=acc(np.array(I, np.uint16), 5123, 'SCALAR', 34963), material=mat('hit_' + sf)))
         me.append(dict(name=b.name, primitives=pr)); r2 = lambda l: [round(v, 3) if isinstance(v, float) else v for v in l]
-        no.append(dict(name=b.name, mesh=len(me) - 1, extras=dict(w=b.W, d=b.D, col=[r2([x, -y, hx, hy, t, rz]) for x, y, hx, hy, t, rz in b.col], lamps=[r2([x, z, -y, c, r, k, g]) for x, y, z, c, r, k, g in b.lamps])))
+        no.append(dict(name=b.name, mesh=len(me) - 1, extras=dict(w=b.W, d=b.D, **(b.ekler() if hasattr(b, 'ekler') else dict(col=[r2([x, -y, hx, hy, t, rz]) for x, y, hx, hy, t, rz in b.col])), lamps=[r2([x, z, -y, c, r, k, g]) for x, y, z, c, r, k, g in b.lamps])))
         print(b.name, 'köşe', sum(A[p['attributes']['POSITION']]['count'] for p in pr), 'üçgen', sum(A[p['indices']]['count'] for p in pr) // 3, 'parça', len(pr), 'engel', len(b.col))
     j = dict(asset=dict(version='2.0', generator='Ada Harekati binalar.py, Blender ' + bpy.app.version_string), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=list(range(len(no))))], nodes=no, meshes=me, materials=mt, accessors=A, bufferViews=V_, buffers=[dict(byteLength=len(buf), uri='data:application/octet-stream;base64,' + base64.b64encode(bytes(buf)).decode())])
     if isik: j['isik'] = isik

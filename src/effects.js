@@ -59,7 +59,7 @@ function updateParticles(dt) {
     live++; p.life -= dt; const k = Math.exp(-p.drag * dt);
     p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; p.rot += p.spin * dt;
-    const gy = p.floor ? G.floorY(p.x, p.z) : 0; if (p.floor && p.y < gy + .02) { if (p.stain) { V.set(p.vx, 0, p.vz); drops.add(n0.set(p.x, gy, p.z), UP, p.stain * rand(.6, 1.4), V.lengthSq() > 1 ? V : null); p.life = 0; } p.y = gy + .02; p.vx = p.vy = p.vz = 0; }
+    const gy = p.floor ? G.floorY(p.x, p.z, p.y) : 0; if (p.floor && p.y < gy + .02) { if (p.stain) { V.set(p.vx, 0, p.vz); drops.add(n0.set(p.x, gy, p.z), UP, p.stain * rand(.6, 1.4), V.lengthSq() > 1 ? V : null); p.life = 0; } p.y = gy + .02; p.vx = p.vy = p.vz = 0; }
     const f = Math.max(0, p.life / p.max);
     aPos.setXYZ(i, p.x, p.y, p.z); aCol.setXYZW(i, p.r, p.gr, p.b, p.a * Math.min(1, f * 1.6)); aInfo.setXYZ(i, p.life > 0 ? p.size : 0, p.kind, p.rot);
   }
@@ -89,7 +89,7 @@ class Debris {
     let any = false;
     this.items.forEach((e, i) => {
       if (e.life <= 0) return; any = true; e.life -= dt; e.v.y -= 11 * dt; e.p.addScaledVector(e.v, dt);
-      const gy = G.floorY(e.p.x, e.p.z) + .015; if (e.p.y < gy && e.v.y < 0) {
+      const gy = G.floorY(e.p.x, e.p.z, e.p.y) + .015; if (e.p.y < gy && e.v.y < 0) {
         e.p.y = gy; e.hits++; if (this.sound && e.hits == 1) this.sound(e.p);
         if (e.v.y > -.8) { e.v.set(0, 0, 0); e.w.set(0, 0, 0); } else { e.v.y *= -.35; e.v.x *= .5; e.v.z *= .5; e.w.multiplyScalar(.5); }
       }
@@ -106,7 +106,7 @@ const shells = new Debris(caseG, new THREE.MeshStandardMaterial({ color: 0xc99a4
 const chips = new Debris(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ roughness: .9 }), 90);
 /* patlamada saçılan doku parçaları; düştüğü yeri lekeler */
 const gibG = new THREE.SphereGeometry(1, 9, 7); { const p = gibG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .3 * Math.sin(x * 4 + 1) * Math.sin(z * 5) + .24 * Math.sin(y * 6 + x * 3); p.setXYZ(i, x * k, y * k * .5, z * k * 1.25); } gibG.computeVertexNormals(); }
-const gibs = new Debris(gibG, new THREE.MeshStandardMaterial({ color: 0x4a0806, roughness: .5, envMapIntensity: .4 }), LOW ? 30 : 70, p => drops.add(p.clone().setY(G.floorY(p.x, p.z)), UP, rand(.12, .3)));
+const gibs = new Debris(gibG, new THREE.MeshStandardMaterial({ color: 0x4a0806, roughness: .5, envMapIntensity: .4 }), LOW ? 30 : 70, p => drops.add(p.clone().setY(G.floorY(p.x, p.z, p.y)), UP, rand(.12, .3)));
 const SH = new THREE.Vector3(1.15, 1.15, 1.15);
 /* 12 kalibre boş kovan: pirinç dip, ağzı açılmış kırmızı plastik gövde */
 const hullG = new THREE.LatheGeometry([[0, 0], [.0109, 0], [.0109, .0014], [.0099, .0017], [.0100, .015], [.0098, .0152], [.0097, .064], [.0088, .0655], [.0085, .062], [.0084, .02], [0, .02]].map(([x, y]) => new THREE.Vector2(x, y - .032)), 18);
@@ -267,7 +267,7 @@ export function boom(pos) {
   particle(pos, { color: 0xffd9a0, hdr: 3, size: 6, life: .1, a: .9, kind: 2 });
   dustRing(pos.x, pos.z, n(26), 3.6);
   for (let i = 0; i < n(22); i++) { V.set(rand(-1, 1), rand(.3, 1.5), rand(-1, 1)).multiplyScalar(rand(4, 11)); chips.add(pos, V, n0.setScalar(rand(.03, .09)), rand(1.2, 2.4), Math.random() < .5 ? 0x8c1f18 : 0x2a2624); }
-  const gy = G.floorY(pos.x, pos.z); if (pos.y < gy + 1.2) scorch.add(V.set(pos.x, gy, pos.z), UP, rand(3.6, 4.6)); if (boomL) { boomL.position.copy(pos).y += .9; boomL.intensity = 420; }
+  const gy = G.floorY(pos.x, pos.z, pos.y); if (pos.y < gy + 1.2) scorch.add(V.set(pos.x, gy, pos.z), UP, rand(3.6, 4.6)); if (boomL) { boomL.position.copy(pos).y += .9; boomL.intensity = 420; }
 }
 export const puff = (pos, calm) => particle(pos, { color: 0x3a3430, size: calm ? .25 : .32, grow: .9, life: calm ? 1.3 : .9, a: .4, vy: calm ? 1 : .3, drag: 1 });
 /** Jetpack alevi ve dumanı: iki çıkış, aşağı doğru */

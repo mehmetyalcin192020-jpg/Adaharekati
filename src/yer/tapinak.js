@@ -7,28 +7,26 @@ const PI = Math.PI, v0 = () => 0;
 const orman = (a, b, K, W, k = 1, m = .6) => {
   K.kenar(a, b, .8 * k, (s, l) => K.agac(s, l), m + 1, 28, 1.2); K.kenar(a, b, .26 * k, (s, l) => K.palmiye(s, l), m + 1.5, 28, 1); K.kenar(a, b, 1.5 * k, (s, l) => K.bitki(s, l, 1, .5), m, 14, 2); K.kenar(a, b, 1.7 * k, (s, l) => K.ot(s, l, 1.3, 7), m, 16, 1.6); K.kenar(a, b, .16, (s, l) => K.kaya(s, l, W.rr(.8, 2)), m, 16); K.icine(a, b, .8, (s, l, o) => o < 2.2 && K.bitki(s, l, 1, .3), .2); K.icine(a, b, .5, (s, l) => W.put(W.pick(['cakil0', 'dal0', 'dal1']), s, l, { ry: W.rr(0, 6) }), .4);
 };
-const dere = [330, 560], orta = 452; // köprü yeri
+const orta = 146; // köprü yeri
 export default {
   name: 'Mandalay', tarih: 'Mart 1945', yer: 'Burma', ordu: 'hint', dusman: 'ja',
   desc: 'On Dördüncü Ordu İravadi Irmağı’nı geçti. Sisli patikadan ilerle, pagodaları ve Japon karargâhını temizle.',
-  turns: [[80, 42], [90, -64], [70, 58], [110, -40], [90, -34], [100, 66], [90, -58], [80, 44]],
-  models: ['stupa', 'pagoda', 'aslan', 'sherman', 'cip', 'flak88', 'kutuk2', 'kayalik2', 'cadir', 'torba', 'kule', 'kamyon'], texs: ['kaya', 'tas', 'tahta', 'beton', 'pas', 'camur', 'cuval'],
+  models: ['stupa', 'pagoda', 'aslan', 'sherman', 'cip', 'flak88', 'kutuk2', 'kayalik2', 'cadir', 'torba', 'kule', 'kamyon'], texs: ['badana', 'kaya', 'tas', 'tahta', 'beton', 'pas', 'camur', 'cuval', 'siva', 'oluklu', 'tugla', 'sac'],
   sky: 'sis', skySun: .603, az: -58, el: 47, skyGain: .8, skyTint: [.92, 1.02, .95], haze: [.42, .5, .45], sun: 0xf6ffdc, disc: 0, int: 3.1, hemi: 2.4, hemiC: [.6, .75, .7], env: 2.2, fog: [10, 135], exp: 1.34, sand: 0x6d6848, sat: 1.04, con: 1.02, vig: .42, rays: .4, cloud: .3, dust: [.62, .68, .56], weather: 'toz', wet: .15, lamps: true, tuft: 0x86a348, shrubC: 0x9acc80, rockC: 0x8f9c80, stoneC: 0xb4b69c, view: 150,
   ground: { a: 'camur', b: 'orman', c: 'kaya', ca: 0xb7a184, cb: 0x7fc08a, cc: 0x8c9a78, sa: 3, sb: 3.4, sc: 6, puddle: .5 }, water: { seaA: 0x4a8a72, seaB: 0x17403a, spark: .3, waves: .12 }, verge: kenarli(2),
-  base: s => sm(100, 260, s) * 3.4 - sm(290, 330, s) * 3.2 + sm(556, 640, s) * 3.4 + sm(880, 1090, s) * 5, side: [yamac(7, 16), yamac(8, 16)],
-  bina: [['kazievi', 110, 1], ['tasev', 255, -1], ['tasev', 690, 1], ['tasev', 820, -1], ['tasev', 1205, -1], ['tasev', 1305, 1], ['kazievi', 1485, 1], ['kazievi', 1545, -1]],
-  zones: [
-    ['patika', 330, { name: 'İravadi patikası', w: 6.5, rough: 2.2 }],
-    ['dere', 230, { name: 'Dere geçidi', w: 8, rough: 2, side: [(s, o, i, W) => s < orta ? kiyi(-2.4, .22, .4)(s, o, i, W) + sm(12, 26, o) * 9 : yamac(7, 14)(s, o, i, W), (s, o, i, W) => s > orta ? kiyi(-2.4, .22, .4)(s, o, i, W) + sm(12, 26, o) * 9 : yamac(7, 14)(s, o, i, W)], floor: s => -2.1 * sm(9, 5, Math.abs(s - orta)) }],
-    ['harabe', 330, { name: 'Yıkık pagodalar', w: 11, rough: 2 }],
-    ['gecit', 190, { name: 'Muhafızlar geçidi', w: 4.6, rough: .8, side: [ucurum(15, 4.5), ucurum(16, 4.5)], verge: v0 }],
-    ['avlu', 330, { name: 'Pagoda avlusu', w: 13, rough: .8, side: [yamac(9, 14, 1.2, 3), yamac(9, 14, 1.2, 3)] }],
-    ['kamp', 240, { name: 'Japon karargâhı', w: 9.5, rough: 1.8 }],
+  side: [yamac(7, 16), yamac(8, 16)],
+  bolge: [
+    { ad: 'İravadi patikası', ana: 'Tepe merdivenleri', gir: 'Aslanlı kapıdan merdivenlere gir', ic: 'Sekileri temizle, yukarı çık', cik: 'Üst sekiden tepeye çık', len: 235, turns: [[45, 34], [60, -34]], base: s => .6 + sm(200, 228, s) * 1.6, side: [yamac(7, 16), yamac(8, 16)], yollar: [[34, 88, 1, 3.2, 1.3, 'kaya'], [172, 212, -1, 3, 0, 'kaya']],
+      zones: [['patika', 95, { name: 'İravadi patikası', w: 6.5, rough: 2.2 }], ['dere', 140, { name: 'Dere geçidi', w: 8, rough: 2, side: [(s, o, i, W) => s < orta ? kiyi(-2.4, .22, .4)(s, o, i, W) + sm(12, 26, o) * 9 : yamac(7, 14)(s, o, i, W), (s, o, i, W) => s > orta && s < 185 ? kiyi(-2.4, .22, .4)(s, o, i, W) + sm(12, 26, o) * 9 : yamac(7, 14)(s, o, i, W)], floor: s => -2.1 * sm(9, 5, Math.abs(s - orta)) }]] },
+    { ad: 'Yıkık pagodalar', ana: 'Kuthodaw pagodası', gir: 'Pagodaya gir', ic: 'Mahzenden dolan, pagodayı temizle', cik: 'Birinci kat terasından çık', len: 235, turns: [[50, -32], [55, 34]], base: s => sm(30, 180, s) * 3, side: [yamac(8, 15, 1.2, 3), yamac(8, 15, 1.2, 3)], yollar: [[44, 104, -1, 3.4, 0, 'duvar'], [130, 200, 1, 3.4, 1.4, 'kaya']],
+      zones: [['harabe', 235, { name: 'Yıkık pagodalar', w: 15, rough: 1.6 }]] },
+    { ad: 'Muhafızlar geçidi', ana: 'Mandalay Kalesi suru', gir: 'Sur kapısından gir', ic: 'Kapı kulesini temizle', cik: 'Surun üstüne çık', len: 240, turns: [[50, 28], [55, -30]], base: s => sm(20, 90, s) * 2.4, yollar: [[108, 164, 1, 3.4, 0, 'torba'], [162, 216, -1, 3.2, 1.2, 'kaya']],
+      zones: [['gecit', 90, { name: 'Muhafızlar geçidi', w: 4.6, rough: .8, side: [ucurum(13, 4.5), ucurum(14, 4.5)], verge: v0 }], ['kamp', 150, { name: 'Japon karargâhı', w: 11, rough: 1.6 }]] },
   ],
   build: {
     patika(a, b, K, W) {
       orman(a, b, K, W); K.siperler(a + 14, b, 13, [(s, l) => W.put('kutuk2', s, l, { ry: PI / 2 + W.rr(-.4, .4) }), (s, l) => K.kaya(s, l, W.rr(1.5, 2.1)), (s, l) => { K.agac(s, l, 1.6); K.kaya(s + .4, l + 1.3, 1.2); }, (s, l) => K.blok(s, l, 2.2, 1.2, 1.1), (s, l, r) => K.tomruk(s, l, PI / 2 + r, 3)]);
-      for (const s of [70, 160, 250]) { const e = W.edges(s); W.put('kayalik2', s, e[W.rnd() < .5 ? 0 : 1] * 1.6, { ry: s, y: -.6, tint: 0xa8b494 }); } K.kemer(a + 195, 0, 4.4, 4.2, { ry: .1, kirik: true, tint: 0xa8b08c }); for (const g of [-1, 1]) W.put('aslan', a + 187, g * 4.6, { ry: 0, sc: .85 });
+      for (const s of [70, 160]) { const e = W.edges(s); W.put('kayalik2', s, e[W.rnd() < .5 ? 0 : 1] * 1.6, { ry: s, y: -.6, tint: 0xa8b494 }); } K.kemer(a + 195, 0, 4.4, 4.2, { ry: .1, kirik: true, tint: 0xa8b08c }); for (const g of [-1, 1]) W.put('aslan', a + 187, g * 4.6, { ry: 0, sc: .85 });
       K.yonler(a + 12, 1, [['MANDALAY 11 MI', 1], ['IRRAWADDY', -1]], { zemin: '#4c5236', renk: '#e4dfca' }); K.yan(a + 90, -1, 'DANGER|MINES', 'mayin'); W.put('cip', a + 34, -4.4, { ry: .25, tint: 0x6f8a5c }); W.put('sherman', a + 120, 4.2, { ry: 2.7, tint: 0xc4c4a4 });
     },
     dere(a, b, K, W) {

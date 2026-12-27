@@ -1,12 +1,12 @@
 /* Hikâye mekânlarının omurgası: (s, l) koordinatları. s: yol boyunca metre, l: yolun sağına doğru metre */
 const D2 = Math.PI / 180;
 export class Path {
-  /** @param turns [[düz metre, dönüş açısı°], ...]  @param len toplam uzunluk  @param R dönüş yarıçapı */
-  constructor(turns, len, R = 88) {
+  /** @param turns [[düz metre, dönüş açısı°], ...]  @param len toplam uzunluk  @param R dönüş yarıçapı  @param o başlangıç yeri ve yönü { x, z, a } */
+  constructor(turns, len, R = 88, o = null) {
     const n = this.n = Math.ceil(len) + 61, k = new Float32Array(n), q = new Float32Array(n); let i = 0; // k: metre başına dönüş
     for (const [d, a] of turns) { i += d; const m = Math.round(Math.abs(a) * D2 * R); for (let j = 0; j < m && i < n; j++) k[i++] = a * D2 / m; }
     const W = 14; for (let j = 0; j < n; j++) { let t = 0; for (let o = -W; o <= W; o++) t += k[Math.min(n - 1, Math.max(0, j + o))]; q[j] = t / (2 * W + 1); } // virajlara yumuşak giriş
-    this.len = len; this.X = new Float32Array(n); this.Z = new Float32Array(n); this.A = new Float32Array(n); let x = 0, z = 0, a = 0;
+    this.len = len; this.X = new Float32Array(n); this.Z = new Float32Array(n); this.A = new Float32Array(n); let x = o?.x ?? 0, z = o?.z ?? 0, a = o?.a ?? 0;
     for (let j = 0; j < n; j++) { this.X[j] = x; this.Z[j] = z; this.A[j] = a; a += q[j]; x -= Math.sin(a); z -= Math.cos(a); }
   }
   /** (s, l) noktasının dünyadaki yeri ve yönü; a = 0 iken ileri -z */

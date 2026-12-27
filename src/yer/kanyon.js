@@ -2,33 +2,30 @@
 import { sm } from '../world.js';
 import { ucurum, yamac, kenarli } from '../yan.js';
 
-const PI = Math.PI, v0 = () => 0, UC = 560; // uçurum köprüsünün ortası
+const PI = Math.PI, v0 = () => 0, UC = 112; // uçurum köprüsünün ortası
 const kurak = (a, b, K, W, m = .5) => { K.icine(a, b, .35, (s, l) => W.put(W.pick(['cakil0', 'dal0', 'dal1']), s, l, { ry: W.rr(0, 6), sc: W.rr(.8, 1.6) }), .3); K.icine(a, b, .22, (s, l, o) => o < 3 && K.cali(s, l, W.rr(.5, 1)), .3); K.icine(a, b, .5, (s, l, o) => o < 2 && K.ot(s, l, .7, 3), .2); K.kenar(a, b, .05, (s, l) => K.kaya(s, l, W.rr(1.2, 2.6)), m, 3); K.kenar(a, b, .32, (s, l) => K.kaya(s, l, W.rr(.6, 2.6)), m, 5); };
 const sip = (K, W) => [(s, l) => K.kaya(s, l, W.rr(1.7, 2.1)), (s, l) => K.kaya(s, l, W.rr(1.6, 2.2)), (s, l) => K.sandik(s, l), (s, l, r) => K.torba(s, l, r, 2), (s, l, r) => K.tomruk(s, l, PI / 2 + r, 3), (s, l) => W.put('araba2', s, l, { ry: PI / 2 + W.rr(-.4, .4) })];
 export default {
   name: 'Kasserine Geçidi', tarih: '19–24 Şubat 1943', yer: 'Dorsale Dağları, Tunus', ordu: 'abd', dusman: 'alcol',
   desc: 'Afrika Kolordusu geçidi yardı. Dar boğazdan girip maden köyünü geri al, Tala yolunu yeniden aç.',
-  turns: [[80, 46], [80, -72], [70, 64], [130, -36], [120, 40], [120, -52], [90, 60]],
-  models: ['sherman', 'panzer4', 'cip', 'flak88', 'araba2', 'torba', 'vagon2', 'su_kulesi', 'makara', 'bf109', 'siginak', 'lamba2', 'kamyon', 'olu_cam'], texs: ['kizil', 'kaya', 'tahta', 'pas', 'bduvar', 'oluklu', 'beton', 'cakilz', 'sac', 'siva', 'cuval', 'tas'],
+  models: ['sherman', 'panzer4', 'cip', 'flak88', 'araba2', 'torba', 'vagon2', 'su_kulesi', 'makara', 'bf109', 'siginak', 'lamba2', 'kamyon', 'olu_cam'], texs: ['badana', 'kizil', 'kaya', 'tahta', 'pas', 'bduvar', 'oluklu', 'beton', 'cakilz', 'sac', 'siva', 'cuval', 'tas', 'kiremit', 'tugla'],
   sky: 'acik', skySun: .6001, az: -62, el: 48, skyGain: 1.35, skyTint: [1.02, .98, .92], haze: [.74, .66, .54], sun: 0xffeccc, int: 4.6, hemi: 2.1, hemiC: [.66, .7, .85], env: 1.7, bounce: 1.2, fog: [50, 330], exp: 1, sat: .92, con: 1.03, vig: .32, rays: .3, dust: [1, .8, .58], weather: 'toz', sand: 0xb8925c, lamps: true, view: 200, tuft: 0xb8b070, shrubC: 0xe0c890, rockC: 0xe0c49a, kemerC: 0xe4c8a4, grime: .25,
   ground: { a: 'kizil', b: 'kizil', c: 'kaya', ca: 0xc4dcb4, cb: 0xbcd4a8, cc: 0xd8d0b4, sa: 3.4, sb: 5, sc: 8, band: .75 }, verge: kenarli(1.5), bump: .3, landShadow: true,
-  base: s => sm(260, 480, s) * 4 - sm(1160, 1300, s) * 3, side: [ucurum(17, 6), ucurum(19, 6)],
-  bina: [['kerpic', 120, 1], ['kerpic', 215, -1], ['tasev', 665, 1], ['kerpic', 715, -1], ['tasev', 790, -1], ['kerpic', 860, 1], ['kerpic', 1220, 1], ['kerpic', 1345, -1], ['kerpic', 1610, 1]],
-  zones: [
-    ['agiz', 270, { name: 'Geçidin ağzı', w: 12, rough: 2.5, side: [ucurum(13, 9), ucurum(16, 8)] }],
-    ['dar', 250, { name: 'Dar boğaz', w: 3.8, rough: 1, side: [ucurum(22, 3.4, .1), ucurum(24, 3.2, .1)], verge: v0 }],
-    ['kopru', 80, { name: 'Uçurum köprüsü', w: 4, rough: 0, floor: s => -15 * sm(17, 11, Math.abs(s - UC)), side: [(s, o, i, W) => { const k = sm(17, 11, Math.abs(s - UC)); return -15 * k + ucurum(20, 4)(s, o - 8 * k, i, W); }, (s, o, i, W) => { const k = sm(17, 11, Math.abs(s - UC)); return -15 * k + ucurum(20, 4)(s, o - 8 * k, i, W); }], noTube: true, verge: v0 }],
-    ['maden', 320, { name: 'Maden köyü', w: 11, rough: 1.5, side: [ucurum(15, 7, 9), ucurum(16, 7, 9)] }],
-    ['tunel', 220, { name: 'Maden tüneli', w: 2.7, rough: 0, side: [ucurum(18, 3, 1.5), ucurum(18, 3, 1.5)], roofed: true, dark: .62, verge: v0 }],
-    ['yatak', 300, { name: 'Hatab vadisi', w: 13, rough: 3, side: [ucurum(12, 9), ucurum(14, 8)] }],
-    ['kapi', 210, { name: 'Tala yolu', w: 7.5, rough: 1.2, side: [ucurum(18, 5), ucurum(18, 5)] }],
+  side: [ucurum(17, 6), ucurum(19, 6)],
+  bolge: [
+    { ad: 'Geçidin ağzı', ana: 'Kerpiç köy evi', gir: 'Kerpiç eve gir', ic: 'Evi temizle, üst kata çık', cik: 'Üst kattan yamaca çık', len: 240, turns: [[50, 30], [60, -34]], base: s => sm(80, 200, s) * 2, side: [ucurum(13, 9), ucurum(16, 8)], yollar: [[50, 116, 1, 3.6, 1.5, 'kaya'], [140, 206, -1, 3.4, 0, 'kaya']], bina: [['kerpic', 128, 1]],
+      zones: [['agiz', 240, { name: 'Geçidin ağzı', w: 14, rough: 2.2 }]] },
+    { ad: 'Uçurum köprüsü', ana: 'Kurşun madeni', gir: 'Maden ağzından gir', ic: 'Galerileri temizle', cik: 'Alt galeriden vadiye çık', cokme: true, len: 240, turns: [[50, -28], [70, 30]], side: [ucurum(15, 7, 5), ucurum(16, 7, 5)], yollar: [[150, 212, 1, 3.4, 0, 'duvar'], [32, 76, -1, 2.6, 1.1, 'kaya']],
+      zones: [['dar', 85, { name: 'Dar boğaz', w: 4.2, rough: 1, side: [ucurum(20, 3.4, .1), ucurum(21, 3.2, .1)], verge: v0 }], ['kopru', 55, { name: 'Uçurum köprüsü', w: 4, rough: 0, floor: s => -15 * sm(17, 11, Math.abs(s - UC)), side: [0, 1].map(() => (s, o, i, W) => { const k = sm(17, 11, Math.abs(s - UC)); return -15 * k + ucurum(18, 4)(s, o - 8 * k, i, W); }), noTube: true, verge: v0 }], ['maden', 100, { name: 'Maden köyü', w: 10, rough: 1.5, side: [ucurum(15, 7, 9), ucurum(16, 7, 9)] }]] },
+    { ad: 'Hatab vadisi', ana: 'Tala karakolu', gir: 'Karakola gir', ic: 'Karakolu kat kat temizle', cik: 'Karakolun damına çık', len: 240, turns: [[55, 30], [55, -28]], base: s => sm(40, 200, s) * 3, side: [ucurum(12, 9), ucurum(14, 8)], yollar: [[40, 108, -1, 3.6, 1.4, 'kaya'], [120, 200, 1, 3.4, 0, 'kaya']],
+      zones: [['yatak', 240, { name: 'Hatab vadisi', w: 15, rough: 2.4 }]] },
   ],
   build: {
     agiz(a, b, K, W) { kurak(a, b, K, W); K.icine(a, b, .16, (s, l, o) => o < 5 && K.cali(s, l, W.rr(.9, 1.6)), .3); W.put('cip', a + 34, -5, { ry: .3, tint: 0x9aa070 }); W.put('sherman', a + 104, 5.6, { ry: 2.6, tint: 0xd8d0a4 }); W.put('panzer4', a + 214, -5, { ry: .3, tint: 0xe8dcae }); K.yonler(a + 10, 1, [['KASSERINE 8 KM', 1], ['THALA 48 KM', 1], ['TÉBESSA 70 KM', -1]], { zemin: '#e6e1d0', renk: '#1b2233' }); K.yan(a + 80, -1, 'DANGER|MINES', 'mayin'); K.yan(a + 250, 1, 'ACHTUNG|MINEN!', 'mayin'); K.siperler(a + 14, b, 13, sip(K, W), { cift: 1 }); W.put('kamyon', a + 60, 5, { ry: .8, rz: .06 }); W.put('bf109', a + 160, -8, { ry: 2.4, rz: .16, y: -.3 }); K.elektrik(a, b, s => W.edges(s)[1] - 1.2, 40); K.ahsapCit(a + 90, a + 140, s => W.edges(s)[1] - 2.4); },
     dar(a, b, K, W) { kurak(a, b, K, W, 0); for (let s = a + 12, g = 1; s < b - 14; s += 13, g = -g) { const e = W.edges(s), l = g > 0 ? e[1] - 1.1 : e[0] + 1.1; W.pick([() => K.kaya(s, l, 1.6), () => K.kaya(s, l, 1.5), () => K.sandik(s, l, PI / 2), () => K.torba(s, l, 0, 1)])(); } for (const d of [80, 170]) K.kayakemer(a + d, 9, 7.5); K.mesale(a + 125, 3.4, 2.3); },
     kopru(a, b, K, W) { K.kopru(UC - 17, UC + 17, 0, 3.6, .12); for (const s of [UC - 17, UC + 17]) for (const g of [-1, 1]) { W.box('tahta', s, g * 1.95, [.34, 3.4, .34], { abs: W.base(s) - .4, col: false }); } for (const g of [-1, 1]) K.kablo(W.pos(UC - 17, g * 1.95, 3), W.pos(UC + 17, g * 1.95, 3), UC, 1.5, .05); K.sandik(UC - 25, 2); K.torba(UC + 25, -1.4, 0, 1); },
-    maden(a, b, K, W) {
-      kurak(a, b, K, W, 8); const e = s => W.edges(s); for (const g of [-1, 1]) for (let s = a + 24 + (g > 0 ? 8 : 0), i = 0; s < b - 20; s += W.rr(17, 21), i++) { const w = W.rr(7, 8.4), d = W.rr(9, 12); K.bina(s, g > 0 ? e(s)[1] + w / 2 : e(s)[0] - w / 2, w, d, W.pick([1, 1, 2]), { m: W.pick(['siva', 'siva', 'tas']), roof: 'duz', ruin: W.rnd() < .22 ? W.rr(.3, .5) : 0, win: { w: 1, h0: 1, h1: 2.1, gap: 2.8 }, kapi: { [g > 0 ? 'sol' : 'sag']: 0 }, tint: W.pick([0xf6eedc, 0xe8d4b4, 0xdcc8a8]) }); }
+    *maden(a, b, K, W) {
+      kurak(a, b, K, W, 8); const e = s => W.edges(s); for (const g of [-1, 1]) for (let s = a + 24 + (g > 0 ? 8 : 0), i = 0; s < b - 20; s += W.rr(17, 21), i++) { yield; const w = W.rr(7, 8.4), d = W.rr(9, 12); K.bina(s, g > 0 ? e(s)[1] + w / 2 : e(s)[0] - w / 2, w, d, W.pick([1, 1, 2]), { m: W.pick(['siva', 'siva', 'tas']), roof: 'duz', ruin: W.rnd() < .22 ? W.rr(.3, .5) : 0, win: { w: 1, h0: 1, h1: 2.1, gap: 2.8 }, kapi: { [g > 0 ? 'sol' : 'sag']: 0 }, tint: W.pick([0xf6eedc, 0xe8d4b4, 0xdcc8a8]) }); }
       W.put('su_kulesi', a + 140, e(a + 140)[1] + 12); K.yan(a + 8, 1, 'MINE DE PLOMB', 'yol', { w: 1.9, h: .42 }); K.yan(a + 90, -1, 'Kp.Gef.St.', 'yon', { ok: 1, w: 1.2, h: .36 }); W.put('flak88', a + 126, -4.6, { ry: 0, tint: 0xf0e2b4 }); W.put('kamyon', a + 206, 6, { ry: 2.9, tint: 0xe8d8ac }); K.yan(b - 14, 1, 'GALERIE 2', 'yol', { w: 1.4, h: .4 }); K.ray(a + 60, b + 4, 0); for (const [d, m] of [[100, 'vagon2'], [180, 'araba2'], [184, 'araba2'], [240, 'vagon2']]) W.put(m, a + d, 0, { y: .16, ry: PI / 2 }); K.siperler(a + 12, b - 10, 13, sip(K, W), { cift: 1 }); { const s = b - 62, l = e(b - 62)[0] - 4; for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) W.box('tahta', s + z, l + x, [.4, 11, .4], { rx: -z * .04, rz: x * .04, col: false }); for (const y of [3.4, 7, 10.4]) W.box('tahta', s, l, [4.6, .3, 4.6], { y, col: false }); W.add('pas', new K.T.TorusGeometry(1.5, .12, 6, 22), W.frame(s, l, { y: 12.2 }), s, {}); } for (let s = a + 30; s < b; s += 40) K.isik(s, e(s)[1] - .1, 2.8, { k: 3 });
     },
     tunel(a, b, K, W) {

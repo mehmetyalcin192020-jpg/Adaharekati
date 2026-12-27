@@ -7,19 +7,16 @@ const sip = (K, W) => [(s, l, r) => K.beton(s, l, r, 2), (s, l, r) => K.torba(s,
 export default {
   name: 'Sidi Haneish', tarih: '26–27 Temmuz 1942 gecesi', yer: 'Batı Çölü, Mısır', ordu: 'sas', dusman: 'alcol',
   desc: 'SAS cipleri ay ışığında çölü geçti. Hava alanına gir, uçakları koruyan garnizonu temizle ve komuta merkezine ulaş.',
-  turns: [[90, 40], [120, -52], [130, 46], [140, -40], [150, 42], [120, -50], [90, 36]],
-  models: ['bf109', 'ju52', 'cip', 'flak88', 'panzer4', 'hangar', 'kule', 'kamyon', 'torba', 'siginak', 'su_kulesi', 'lamba2', 'araba'], texs: ['kizil', 'kaya', 'asfalt', 'beton', 'camur', 'bduvar', 'oluklu', 'pas', 'sac', 'tahta', 'ftugla', 'cakilz', 'siva', 'cuval'],
+  models: ['bf109', 'ju52', 'cip', 'flak88', 'panzer4', 'hangar', 'kule', 'kamyon', 'torba', 'siginak', 'su_kulesi', 'lamba2', 'araba'], texs: ['badana', 'kizil', 'kaya', 'asfalt', 'beton', 'camur', 'bduvar', 'oluklu', 'pas', 'sac', 'tahta', 'ftugla', 'cakilz', 'siva', 'cuval', 'tugla', 'tas'],
   sky: 'kapali', skySun: .5986, az: -118, el: 32, skyGain: .24, skyTint: [.8, .92, 1.15], haze: [.040, .050, .068], sun: 0xa9c4ff, disc: .08, int: .8, hemi: 1.9, hemiC: [.4, .52, .85], env: 2.4, fog: [25, 230], exp: 1.5, lift: [0, .003, .012], sat: .95, con: 1.02, vig: .44, bloom: .32, dust: [.35, .4, .5], sand: 0x6a6252, surf: 'rock', lamps: true, lampK: 2.6, view: 190, wet: 0, grime: .4, tuft: 0x8a8460, rockC: 0x8a8e94,
   ground: { a: 'kizil', b: 'kizil', c: 'kizil', ca: 0xa8c8b0, cb: 0x9cb8a0, cc: 0x9cb8a0, sa: 4, sb: 3.4, sc: 4 }, verge: kenarli(1), bump: .08, side: [duz(5, 20, .5), duz(5, 20, .5)],
-  bina: [['kogus', 95, -1], ['kogus', 325, 1], ['kogus', 375, -1], ['kogus', 650, -1], ['komutaodasi', 800, -1], ['komutaodasi', 1040, 1], ['komutaodasi', 1300, 1], ['kogus', 1405, -1], ['komutaodasi', 1490, -1], ['komutaodasi', 1562, 1]],
-  zones: [
-    ['cevre', 240, { name: 'Çöl yaklaşması', w: 7, rough: 1.6, side: [yamac(6, 18), yamac(6, 18)], verge: izli(1.1) }],
-    ['kapi', 180, { name: 'Ana kapı', w: 9, rough: .5 }],
-    ['hangar', 150, { name: 'Bakım hangarı', w: 14, rough: 0, roofed: true, dark: .35, verge: v0 }],
-    ['apron', 330, { name: 'Apron', w: 19, rough: .5, verge: v0 }],
-    ['yakit', 230, { name: 'Yakıt deposu', w: 10, rough: .6 }],
-    ['pist', 320, { name: 'Pist', w: 20, rough: 0, verge: (s, l, a, b) => Math.abs(l) > 15 ? 1 : 0 }],
-    ['komuta', 200, { name: 'Komuta merkezi', w: 10, rough: .6 }],
+  bolge: [
+    { ad: 'Çöl yaklaşması', ana: 'Bakım hangarı', gir: 'Hangara gir', ic: 'Yürüme yolundan karşıya geç', cik: 'Arka kapıdan aprona çık', len: 240, turns: [[50, 28], [60, -28]], side: [yamac(5, 18), yamac(5, 18)], set: 1.5, yollar: [[40, 100, -1, 3.4, 1.2, 'kaya'], [160, 220, 1, 3.4, 0, 'torba']],
+      zones: [['cevre', 115, { name: 'Çöl yaklaşması', w: 8, rough: 1.4, verge: izli(1.1) }], ['kapi', 125, { name: 'Ana kapı', w: 11, rough: .5, side: [duz(5, 20, .5), duz(5, 20, .5)] }]] },
+    { ad: 'Apron', ana: 'Yer altı deposu', gir: 'Depo ağzından gir', ic: 'İki kat in, depoyu temizle', cik: 'Arka rampadan çık', cokme: true, len: 240, turns: [[55, -24], [60, 26]], set: 1.5, yollar: [[50, 116, 1, 3.4, 0, 'torba'], [140, 210, -1, 3.4, 0, 'torba']],
+      zones: [['apron', 130, { name: 'Apron', w: 19, rough: .5, verge: v0 }], ['pist', 110, { name: 'Pist', w: 19, rough: 0, verge: (s, l, a, b) => Math.abs(l) > 15 ? 1 : 0 }]] },
+    { ad: 'Yakıt sahası', ana: 'Uçuş kulesi', gir: 'Kuleye gir', ic: 'Kuleyi kat kat temizle', cik: 'Kulenin damına çık', len: 240, turns: [[55, 26], [55, -26]], set: 1.5, yollar: [[40, 104, 1, 3.4, 0, 'duvar'], [140, 206, -1, 3.4, 1.1, 'torba']],
+      zones: [['yakit', 120, { name: 'Yakıt sahası', w: 11, rough: .6 }], ['komuta', 120, { name: 'Komuta merkezi', w: 12, rough: .6 }]] },
   ],
   build: {
     cevre(a, b, K, W) { cam(a, b, K, W, 1, 1.4); K.cit(a + 70, b, s => W.edges(s)[1] - .1); K.siperler(a + 12, b, 13, [(s, l) => K.kaya(s, l, 1.8), (s, l, r) => K.tomruk(s, l, PI / 2 + r, 3), (s, l, r) => K.torba(s, l, r, 2), (s, l) => K.sandik(s, l)]); K.kenar(a, b, .9, (s, l) => K.ot(s, l, 1.2, 6), .2, 12); for (let s = a + 44, g = 1; s < b; s += 42, g = -g) K.projektor(s, g > 0 ? W.edges(s)[1] - .5 : W.edges(s)[0] + .5, g); W.put('kule', a + 150, W.edges(a + 150)[1] + 2.4, { ry: PI / 2 }); W.put('cip', a + 20, 3, { ry: .3 }); W.put('cip', a + 28, -3.2, { ry: -.2 }); W.put('kamyon', a + 60, -3.6, { ry: .3, tint: 0xe8d8ac }); K.yan(a + 96, 1, 'ACHTUNG|MINEN!', 'mayin', { ic: 1 }); K.yonler(a + 170, -1, [['FLUGPLATZ', 1], ['FUKA 20 km', 1], ['MERSA MATRUH', -1]]); },
@@ -40,7 +37,7 @@ export default {
     },
     komuta(a, b, K, W) {
       const e = s => W.edges(s); cam(a, b, K, W, .5, 14); W.put('kule', a + 60, e(a + 60)[1] + 3, { ry: PI / 2 }); K.bina(a + 66, e(a + 66)[1] + 8, 8, 9, 1, { m: 'siva', tint: 0xd8c8a8 });
-      K.bina(a + 40, e(a + 40)[0] - 6, 11, 22, 2, { m: 'bduvar', kapi: { sag: 0 } }); W.lamp(a + 40, e(a + 40)[0] + .5, 2.8, { r: 13, k: 13 }); K.bina(a + 112, e(a + 112)[1] + 6, 11, 20, 2, { m: 'bduvar', kapi: { sol: 0 } }); W.lamp(a + 112, e(a + 112)[1] - .5, 2.8, { r: 13, k: 13 }); K.siginak(a + 90, 0, 9, 10, { kapi: 1.6 }); K.siginak(b - 14, 0, 9, 10, { kapi: -1.6 }); K.siperler(a + 10, a + 82, 12, sip(K, W)); K.siperler(a + 98, b - 22, 12, sip(K, W)); W.put('flak88', a + 146, e(a + 146)[0] + 4, { ry: .3, tint: 0xf0e2b4 }); K.yan(a + 8, 1, 'Gefechtsstand', 'yon', { ok: 1, w: 1.6 }); K.isildak(a + 150, e(a + 150)[1] + 7, 2.2, .7); for (let s = a + 20, g = 1; s < b; s += 36, g = -g) K.projektor(s, g * 9.4, g); W.put('araba', a + 130, 5, { ry: .2, tint: 0xd8c8a0 });
+      K.bina(a + 40, e(a + 40)[0] - 6, 11, 22, 2, { m: 'bduvar', kapi: { sag: 0 } }); W.lamp(a + 40, e(a + 40)[0] + .5, 2.8, { r: 13, k: 13 }); K.bina(a + 112, e(a + 112)[1] + 6, 11, 20, 2, { m: 'bduvar', kapi: { sol: 0 } }); W.lamp(a + 112, e(a + 112)[1] - .5, 2.8, { r: 13, k: 13 }); K.siginak(a + 90, 0, 9, 10, { kapi: 1.6 }); K.siperler(a + 10, a + 82, 12, sip(K, W)); K.siperler(a + 98, b - 22, 12, sip(K, W)); W.put('flak88', a + 146, e(a + 146)[0] + 4, { ry: .3, tint: 0xf0e2b4 }); K.yan(a + 8, 1, 'Gefechtsstand', 'yon', { ok: 1, w: 1.6 }); K.isildak(a + 150, e(a + 150)[1] + 7, 2.2, .7); for (let s = a + 20, g = 1; s < b; s += 36, g = -g) K.projektor(s, g * 9.4, g); W.put('araba', a + 130, 5, { ry: .2, tint: 0xd8c8a0 });
     },
   },
 };

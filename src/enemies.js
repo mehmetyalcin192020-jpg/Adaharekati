@@ -20,7 +20,7 @@ export const TYPES = {
 const OUT = { x: 0, z: 0 }, Y = new THREE.Vector3(0, 1, 0), T1 = new THREE.Vector3(), T2 = new THREE.Vector3();
 
 /** @param at hikâyede doğma yeri {x, y, z, s, l}; adada kıyıdan rastgele gelir */
-export function spawn(type, diff, at) {
+export function spawn(type, diff, at, nav) {
   const w = ELDE[KILIK.silah[type]], t = { ...TYPES[type], ...w.t }, g = new THREE.Group(), body = new Soldier(type); g.add(body.root); g.userData.body = body; // g: konum ve yön
   const s = type == 'heavy' ? at ? 1.09 : 1.2 : type == 'boss' ? at ? 1.12 : 1.6 : rand(.97, 1.04); g.scale.setScalar(s);
   let x = at?.x, z = at?.z, n = 0; if (!at) do { const a = rand(0, 6.283), d = rand(R - 16, R - 4); x = Math.cos(a) * d; z = Math.sin(a) * d; n++; }
@@ -30,8 +30,8 @@ export function spawn(type, diff, at) {
     vel: new THREE.Vector3(), // o anki yürüyüş hızı
     kv: new THREE.Vector3(),  // isabetin ittiği hız
     sp: { x: new Spring(150, 11), z: new Spring(150, 11), y: new Spring(130, 12), hx: new Spring(210, 11), hz: new Spring(210, 11), l0: new Spring(150, 12), l1: new Spring(150, 12), a0: new Spring(130, 9), a1: new Spring(130, 9), kick: new Spring(260, 18) } };
-  e.max = e.hp; brain(e, at && Math.min(48, G.story.W.L.fog[1] * .38)); if (at) G.story.squad.init(e, at); e.parts.forEach(p => p.userData.enemy = e); G.enemies.push(e);
-  body.update({ dt: 0, speed: 0, dirX: 0, dirZ: 1, aim: 0, pitch: 0, duck: e.duck, S: e.sp }); at ? body.light(G.story.W, g.position, at.s) : dustRing(x, z, 12, s);
+  e.max = e.hp; e.nav = nav; brain(e, at && Math.min(48, G.story.W.L.fog[1] * .38)); if (at) nav.init(e, at); e.parts.forEach(p => p.userData.enemy = e); G.enemies.push(e);
+  body.update({ dt: 0, speed: 0, dirX: 0, dirZ: 1, aim: 0, pitch: 0, duck: e.duck, S: e.sp }); at ? nav.isikla(e) : dustRing(x, z, 12, s);
 }
 
 /** Miğfer fırlar, yerde seker ve durana dek yuvarlanır */
@@ -39,7 +39,7 @@ function dropHelmet(e, dir, power) {
   const o = e.body.popHelmet(); if (!o) return false; const v = new THREE.Vector3(dir.x * 3.2 + rand(-1, 1), 3.4 + rand(0, 1.4), dir.z * 3.2 + rand(-1, 1)).multiplyScalar(power), r = new THREE.Vector3(rand(-14, 14), rand(-6, 6), rand(-14, 14)); let hits = 0;
   addFx(o, CORPSE + 1.5, (f, dt) => {
     if (hits > 3) { lie(o, f, dt); return; } v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.rotateX(r.x * dt); o.rotateY(r.y * dt); o.rotateZ(r.z * dt);
-    const gy = G.floorY(o.position.x, o.position.z) + .1; if (o.position.y < gy && v.y < 0) { o.position.y = gy; hits++; v.y *= -.42; v.x *= .55; v.z *= .55; r.multiplyScalar(.45); if (hits < 3) sfx.helmDrop(o.position, 1 / hits); }
+    const gy = G.floorY(o.position.x, o.position.z, o.position.y) + .1; if (o.position.y < gy && v.y < 0) { o.position.y = gy; hits++; v.y *= -.42; v.x *= .55; v.z *= .55; r.multiplyScalar(.45); if (hits < 3) sfx.helmDrop(o.position, 1 / hits); }
   }); return true;
 }
 /** İsabet tepkisi: gövde merminin yönüne savrulur, vurulan uzuv ayrıca tepki verir. @param bone vurulan hacmin kemiği (patlamada yok) @returns miğfere mi değdi */
@@ -80,7 +80,7 @@ export function die(e, dir, part, blast = 0, src = null, shot = 0) {
   addFx(w, CORPSE + 1.5, (f, dt) => {
     if (hits > 2) { lie(w, f, dt); return; }
     v.y -= 11 * dt; w.position.addScaledVector(v, dt); w.rotation.x += r.x * dt; w.rotation.y += r.y * dt; w.rotation.z += r.z * dt;
-    const gy = G.floorY(w.position.x, w.position.z); if (w.position.y < gy + .05 && v.y < 0) { w.position.y = gy + .05; hits++; v.y *= -.3; v.x *= .45; v.z *= .45; r.multiplyScalar(.35); if (hits == 1) sfx.fall(w.position); if (hits > 2) { w.rotation.set(0, w.rotation.y, 1.57); w.position.y = gy + .035; } }
+    const gy = G.floorY(w.position.x, w.position.z, w.position.y); if (w.position.y < gy + .05 && v.y < 0) { w.position.y = gy + .05; hits++; v.y *= -.3; v.x *= .45; v.z *= .45; r.multiplyScalar(.35); if (hits == 1) sfx.fall(w.position); if (hits > 2) { w.rotation.set(0, w.rotation.y, 1.57); w.position.y = gy + .035; } }
   });
   if (blast) dismember(e, dir, blast, src); else if (shot > .12) dismember(e, dir, .55 + shot * .6, src, shot, part);
 }
@@ -100,7 +100,7 @@ function fling(o, v, s) {
     t += dt; if (t < 1.8) { end.updateWorldMatrix(true, false); end.getWorldPosition(A); gush(A, B.copy(Y).transformDirection(end.matrixWorld), 1 - t / 1.8); }
     if (hits > 2) { if (!lie(o, f, dt)) { A.copy(ax).applyQuaternion(o.quaternion); B.copy(A).setY(0).normalize(); o.quaternion.premultiply(q.setFromUnitVectors(A, B).slerp(ID, Math.exp(-dt * 12))); } return; } // yere yatar
     v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.quaternion.premultiply(q.setFromAxisAngle(r, w * dt));
-    const gy = G.floorY(o.position.x, o.position.z); if (o.position.y < gy + rad * 1.6 && v.y < 0) { o.position.y = gy + rad * 1.3; hits++; drip(o.position.x, o.position.z, rand(.35, .6)); if (hits == 1) sfx.fall(o.position); if (hits == 3) { o.position.y = gy + rad; pool(o.position.x, o.position.z, rand(.45, .7) * s); } v.y *= -.32; v.x *= .5; v.z *= .5; w *= .45; }
+    const gy = G.floorY(o.position.x, o.position.z, o.position.y); if (o.position.y < gy + rad * 1.6 && v.y < 0) { o.position.y = gy + rad * 1.3; hits++; drip(o.position.x, o.position.z, rand(.35, .6)); if (hits == 1) sfx.fall(o.position); if (hits == 3) { o.position.y = gy + rad; pool(o.position.x, o.position.z, rand(.45, .7) * s); } v.y *= -.32; v.x *= .5; v.z *= .5; w *= .45; }
   });
 }
 const ID = new THREE.Quaternion();
@@ -131,15 +131,15 @@ function pushBox(c, pos, rad, maxPush) {
   if (d >= rad) return; if (d > 1e-5) { p = Math.min(rad - d, maxPush) / d; ox *= p; oz *= p; } else { const ax = c.hx - Math.abs(x), az = c.hz - Math.abs(z); if (ax < az) { ox = Math.sign(x || 1) * Math.min(ax + rad, maxPush); oz = 0; } else { oz = Math.sign(z || 1) * Math.min(az + rad, maxPush); ox = 0; } }
   pos.x += ox * c.c + oz * c.n; pos.z += -ox * c.n + oz * c.c;
 }
-/** @param feet ayak yüksekliği: havadayken yalnızca ağaç gövdeleri engel; maxPush: bir karede en çok itiş; hint: hikâyede yolun yaklaşık metresi */
-export function collide(pos, rad, feet = 0, maxPush = 9, hint) {
-  const l = G.colliders; for (let i = 0; i < l.length; i++) { const c = l[i], dx = pos.x - c.x, dz = pos.z - c.z, d2 = dx * dx + dz * dz; if (feet > .3 && !(c.tall > feet)) continue; if (c.hx) { const m = c.hx + c.hz + rad; if (d2 < m * m) pushBox(c, pos, rad, maxPush); continue; } const m = c.r + rad; if (d2 < m * m && d2 > 0) { const d = Math.sqrt(d2), n = Math.min(m, d + maxPush); pos.x = c.x + dx / d * n; pos.z = c.z + dz / d * n; } }
-  if (G.story) { G.story.clamp(pos, rad, hint); return; }
+/** @param feet ayak yüksekliği (hikâyede mutlak): alçakta kalan ve baş üstündeki engeller sayılmaz; maxPush: bir karede en çok itiş; e: hikâyede asker */
+export function collide(pos, rad, feet = 0, maxPush = 9, e) {
+  const l = G.colliders; for (let i = 0; i < l.length; i++) { const c = l[i], dx = pos.x - c.x, dz = pos.z - c.z, d2 = dx * dx + dz * dz; if (c.y1 != null ? c.y1 < feet + .06 || c.y0 > feet + 1.65 : feet > .3 && !(c.tall > feet)) continue; if (c.hx) { const m = c.hx + c.hz + rad; if (d2 < m * m) pushBox(c, pos, rad, maxPush); continue; } const m = c.r + rad; if (d2 < m * m && d2 > 0) { const d = Math.sqrt(d2), n = Math.min(m, d + maxPush); pos.x = c.x + dx / d * n; pos.z = c.z + dz / d * n; } }
+  if (G.story) { e ? e.nav.clamp(pos, rad, e.at.s) : G.story.clamp(pos, rad); return; }
   const d = Math.hypot(pos.x, pos.z); if (d > R) { pos.x *= R / d; pos.z *= R / d; }
 }
 export function updateEnemy(e, dt) {
   if (e.dead) return updateDead(e, dt);
-  const g = e.g, S = e.sp, sq = G.story?.squad, py = g.position.y;
+  const g = e.g, S = e.sp, py = g.position.y;
   const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z, d = Math.hypot(dx, dz);
   e.flinch = Math.max(0, e.flinch - dt); e.flashT -= dt; e.cool -= dt; e.lame -= dt; e.stun -= dt; e.cry -= dt; e.body.bleed(dt); e.body.flash(e.flashT > 0 ? .05 : 0);
   if ((e.seeT -= dt) <= 0) { e.seeT = .12; e.sees = d < e.reach + 8 && canSee(new THREE.Vector3(g.position.x, py + 1.5 * e.s, g.position.z), camera.position); }
@@ -147,7 +147,7 @@ export function updateEnemy(e, dt) {
   const go = e.flinch <= 0 && (mx || mz), sp = go ? e.t.speed * (1 + (e.diff - 1) * .25) * (e.lame > 0 ? .45 : 1) * (e.stun > 0 ? e.kneel ? 0 : .3 : 1) : 0; e.vel.lerp(T1.set(mx * sp, 0, mz * sp), Math.min(1, dt * 12)); g.position.addScaledVector(T1.set(mx * sp, 0, mz * sp), dt);
   if (e.kv.lengthSq() > .01) { g.position.addScaledVector(e.kv, dt); e.kv.multiplyScalar(Math.exp(-dt * 9)); }
   for (const o of G.enemies) if (o != e && !o.dead) { const x = g.position.x - o.g.position.x, z = g.position.z - o.g.position.z, q = Math.sqrt(x * x + z * z), m = .5 * (e.s + o.s); if (q < m && q > .001) { const k = (m - q) * Math.min(1, dt * 6) / q; g.position.x += x * k; g.position.z += z * k; } } // iç içe girmesinler
-  if (sq) { collide(g.position, .43, py - G.groundY(g.position.x, g.position.z), 9, e.at.s); sq.settle(e, dt); } else collide(g.position, .45 * e.s);
+  if (e.nav) { collide(g.position, .43, py, 9, e); e.nav.settle(e, dt); } else collide(g.position, .45 * e.s);
   if (e.hp < e.max * .7 && (e.drip -= dt * (.6 + e.vel.length())) < 0) { e.drip = rand(.5, 1.1); drip(g.position.x + rand(-.18, .18), g.position.z + rand(-.18, .18), rand(.1, .24)); } // yaralı, ardında kan izi bırakır
 
   /* koşarken gittiği yere, siperde ve ateşte oyuncuya bakar */

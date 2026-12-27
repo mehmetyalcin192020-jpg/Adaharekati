@@ -29,7 +29,7 @@ function launch() {
       const h = cast(G.solids, o.position, Q.copy(v).normalize(), step + .06, HARD);
       if (h) { N.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (N.dot(v) > 0) N.negate(); o.position.copy(h.point).addScaledVector(N, .06); bounce(N, .35); } else o.position.addScaledVector(v, dt);
     }
-    const gy = G.floorY(o.position.x, o.position.z) + .06; if (o.position.y < gy) { o.position.y = gy; if (v.y < 0) bounce(N.set(0, 1, 0), .32); if (Math.abs(v.y) < .5) { v.y = 0; v.multiplyScalar(Math.exp(-dt * 3)); r.multiplyScalar(Math.exp(-dt * 4)); } }
+    const gy = G.floorY(o.position.x, o.position.z, o.position.y) + .06; if (o.position.y < gy) { o.position.y = gy; if (v.y < 0) bounce(N.set(0, 1, 0), .32); if (Math.abs(v.y) < .5) { v.y = 0; v.multiplyScalar(Math.exp(-dt * 3)); r.multiplyScalar(Math.exp(-dt * 4)); } }
     for (const e of G.enemies) if (!e.dead && Math.abs(o.position.y - e.g.position.y - .9 * e.s) < .9 * e.s) { const x = o.position.x - e.g.position.x, z = o.position.z - e.g.position.z, d = Math.hypot(x, z); if (d < .38 * e.s && d > 0 && v.x * x + v.z * z < 0) bounce(N.set(x / d, 0, z / d), .15); }
     o.rotation.x += r.x * dt; o.rotation.y += r.y * dt; o.rotation.z += r.z * dt;
     if ((smoke -= dt) < 0) { smoke = .05; particle(o.position, { color: 0xb8b2a8, size: .05, grow: .35, life: .5, a: .3, vy: .35, drag: 2 }); }

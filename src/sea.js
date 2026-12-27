@@ -56,10 +56,14 @@ export const sea = new THREE.Mesh(grid(40), mat); sea.position.y = SEA_Y; sea.fr
 const ring = sea.geometry; let disc = null, wtex = null;
 function look(L) { u.nrm.value = tex.dalga_normal; u.foam.value = tex.kopuk; u.shallow.value.set(L.seaA); u.deep.value.set(L.seaB); u.spark.value = L.spark; u.amp.value = L.waves; }
 /** Hikâye mekânının suyu: taban yükseklikleri yol çevresinden dokuya serpilir. @param W mekân (null: su yok) */
+/** mekânın su derinliği haritasını adım adım hazırlar */
+export function* denizYuzu(W) {
+  const P = W.path, n = LOW ? 512 : 1024; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.n; i += 5) { x0 = Math.min(x0, P.X[i]); x1 = Math.max(x1, P.X[i]); z0 = Math.min(z0, P.Z[i]); z1 = Math.max(z1, P.Z[i]); }
+  const S = Math.max(x1 - x0, z1 - z0) + 130, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, px = S / n, d = new Uint16Array(n * n).fill(THREE.DataUtils.toHalfFloat(-12)), q = {}, st = px * .7; let k = 0;
+  for (let s = -8; s < W.len + 30; s += st) { if (++k % 3 == 0) yield; for (let l = -56; l <= 56; l += st) { P.at(s, l, q); const i = Math.floor(((q.x - cx) / S + .5) * n), j = Math.floor(((q.z - cz) / S + .5) * n); if (i >= 0 && j >= 0 && i < n && j < n) d[j * n + i] = THREE.DataUtils.toHalfFloat(W.h(s, l)); } } return { d, n, cx, cz, S };
+}
 export function setSeaWorld(W) {
-  sea.visible = !!W?.L.water; if (!sea.visible) return; look(W.L.water); const P = W.path, n = LOW ? 512 : 1024; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.n; i += 5) { x0 = Math.min(x0, P.X[i]); x1 = Math.max(x1, P.X[i]); z0 = Math.min(z0, P.Z[i]); z1 = Math.max(z1, P.Z[i]); }
-  const S = Math.max(x1 - x0, z1 - z0) + 130, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, px = S / n, d = new Uint16Array(n * n).fill(THREE.DataUtils.toHalfFloat(-12)), q = {}, st = px * .7;
-  for (let s = -8; s < W.len + 52; s += st) for (let l = -56; l <= 56; l += st) { P.at(s, l, q); const i = Math.floor(((q.x - cx) / S + .5) * n), j = Math.floor(((q.z - cz) / S + .5) * n); if (i >= 0 && j >= 0 && i < n && j < n) d[j * n + i] = THREE.DataUtils.toHalfFloat(W.h(s, l)); }
+  sea.visible = !!W; if (!W) return; look(W.L.water); const { d, n, cx, cz, S } = W.deniz;
   wtex?.dispose(); wtex = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType); wtex.magFilter = wtex.minFilter = THREE.LinearFilter; wtex.needsUpdate = true; u.hmap.value = wtex; u.org.value.set(cx, cz, S); u.isl.value = 0; sea.geometry = disc ??= grid(.4);
 }
 /** hikâyede su ağı oyuncuyu izler */

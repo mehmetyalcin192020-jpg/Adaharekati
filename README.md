@@ -54,6 +54,10 @@ Her mekânın iki bina türü var (toplam 20 model), hepsi Blender ile kuruldu: 
 
 Yerleşim, mekân dosyasındaki `bina: [['ad', s, yan, seçenek]]` listesidir. `World.room()` zemini düzler, kapı önünü boş tutar ve içini yürünür yapar; düşmanların yol ağı da binaları kapsar. Üst katlar yalnızca görünüştür.
 
+### Ana binalar
+
+Bölgeleri bağlayan 30 çok katlı bina (mekân başına üç): `blender/anabina.py` (kat, merdiven, kapı, eşya araçları) ve `blender/anayapilar.py` (binalar). Betik, oyundaki yol ağının aynısını kurup girişten çıkışa yürünebildiğini ve hangi katlara varıldığını yazar. `python blender/anapisir.py [mekân_sıra] …` ışığı pişirir (`--ham`: pişirmeden, hızlı), ardından `sikistir.py` ve `paket.py`; çıktı `public/assets/story/an<mekân>_<sıra>.gltf.json`. Oyunda `src/ana.js` kurar, katlı yol ağı `src/nav.js` içindedir; düşmanlar katlar arasında bu ağla dolaşır.
+
 ## Blender ile yapılan modeller
 
 Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
@@ -85,9 +89,14 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 
 Mekânlar olaylardan esinlenir, haritaları birebir kopyalamaz. Orduyu mekân dosyasındaki `ordu` ve `dusman` seçer (`src/donem.js`). Levhalar `K.yan` (yol kenarı), `K.yonler` (yön okları) ve `K.tabela` ile yazılır.
 
-Her mekân 1650 metrelik kıvrımlı bir koridor: yürüyerek (5,5 m/sn) yaklaşık 5 dakika. Konumlar `s` (başlangıçtan uzaklık) ve `l` (orta çizgiden sağa uzaklık) ile verilir. `W.path.at(s, l)` dünya konumunu, `W.floor(x, z)` basılan yüksekliği, `G.colliders` siperleri verir.
+Her mekân altı bölgeden oluşur: üç dış alan (yaklaşık 240'ar metre) ve her birinin sonunda bir ana bina. Oyuncu binaya girer, merdivenle kat değiştirir, başka bir kapıdan, damdan ya da tünelden sonraki dış alana çıkar. Bölge listesi mekân dosyasındaki `bolge`: dış alanın aralığı, bina adı, kısa görev yazıları, düşman sayıları ve `cokme` (çıkış arkada çöker).
 
-Düşman sayısı mekân başına sabittir (`total`: 56'dan 110'a). `plan()` bu sayıyı yol boyunca gruplara dağıtır; her grup oyuncu 46 metre yaklaşınca, yalnızca yürürken ve en az 8 metre yol aldıktan sonra gelir. Aynı anda en çok 10 (telefonda 6) düşman bulunur. Yaralanınca çevrede düşman yokken geçilen son noktaya dönülür: ölenler sayılmış kalır, kalanlar sıraya döner. Çıkış için hepsi temizlenmelidir.
+- Kapı, o bölgenin düşmanları temizlenince açılır. İçeri girince arkadaki kapı kapanır, geride kalan bölgenin modelleri, dokuları, düşmanları ve çarpışmaları bellekten silinir; ortak kullanılanlar kalır (`src/bolge.js`, `src/story.js`).
+- Sonraki dış alan oyuncu binanın içindeyken, kare başına küçük parçalarla kurulur ve çıkış kapısı görünmezken yerine konur. Kapı ancak o alan hazır olunca açılır.
+- Ölünce o bölgenin başından sürdürülür.
+- Hangi bölgede hangi model ve dokunun gerektiği `src/yer/kullanim.js` içindedir (oyun içi kayıttan üretildi; yerleşim değişince yenilenmeli, eksik kalan model konsola `eksik model` yazar).
+
+Konumlar `s` (başlangıçtan uzaklık) ve `l` (orta çizgiden sağa uzaklık) ile verilir. `W.path.at(s, l)` dünya konumunu, `W.floor(x, z)` basılan yüksekliği, `G.colliders` siperleri verir. Düşmanlar oyuncu ilerledikçe gelir, durunca yenisi gelmez.
 
 Yeni mekân: `src/yer/` içine bir dosya ekle (`zones`: bölgeler, `build`: her bölgenin yerleşimi), `src/places.js` listesine yaz, `public/assets/ui/` içine `yer<sıra>.webp`, `-k.webp` (1200 px) ve `-m.webp` (480 px) koy.
 

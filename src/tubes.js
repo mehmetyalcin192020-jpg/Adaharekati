@@ -74,7 +74,7 @@ function husk(t) {
     if ((s -= dt) < 0 && f.life > 3) { s = hits > 2 ? .16 : .035; puff(o.position, hits > 2); }
     if (hits > 2) { if (f.life < .8) o.position.y -= dt * .6; return; }
     v.y -= 12 * dt; o.position.addScaledVector(v, dt); o.rotation.x += r.x * dt; o.rotation.y += r.y * dt; o.rotation.z += r.z * dt;
-    const gy = G.floorY(o.position.x, o.position.z) + .2; if (o.position.y < gy && v.y < 0) { o.position.y = gy; hits++; v.y *= -.35; v.x *= .5; v.z *= .5; r.multiplyScalar(.4); sfx.impact(o.position, 'metal'); if (hits > 2) { o.rotation.set(1.57, 0, o.rotation.y); o.position.y = gy + .02; } }
+    const gy = G.floorY(o.position.x, o.position.z, o.position.y) + .2; if (o.position.y < gy && v.y < 0) { o.position.y = gy; hits++; v.y *= -.35; v.x *= .5; v.z *= .5; r.multiplyScalar(.4); sfx.impact(o.position, 'metal'); if (hits > 2) { o.rotation.set(1.57, 0, o.rotation.y); o.position.y = gy + .02; } }
   });
 }
 export function updateTubes(dt) { comboT -= dt; for (const t of list) if (t.live && t.fuse > 0 && (t.fuse -= dt) <= 0) explode(t); }

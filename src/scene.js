@@ -68,7 +68,7 @@ export const casting = m => { m.castShadow = true; m.layers.enable(STAT); return
 /** gölge alanı oyuncuyu izler */
 export function followSun() {
   const k = (SH - KAY) * .55, W = G.story?.W, y = camera.rotation.y; if (still) return;
-  shadow.follow(sunDir, -Math.sin(y) * k, -Math.cos(y) * k, G.groundY(camera.position.x, camera.position.z), W ? W.casters : G.casters, W ? [W.group] : G.world ? [G.world] : []);
+  shadow.follow(sunDir, -Math.sin(y) * k, -Math.cos(y) * k, W ? camera.position.y - 1.7 : 0, W ? G.story.casters : G.casters, W ? G.story.gruplar : G.world ? [G.world] : []);
 }
 export { look };
 

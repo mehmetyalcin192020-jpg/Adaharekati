@@ -8,25 +8,22 @@ const sip = (K, W) => [(s, l) => K.kaya(s, l, W.rr(1.6, 2.1)), (s, l, r) => K.to
 export default {
   name: 'Ardenler', tarih: 'Aralık 1944', yer: 'Bastogne, Belçika', ordu: 'abd', dusman: 'alkis',
   desc: 'Kuşatma sürüyor, sis kalkmıyor. Bois Jacques ormanından çık, Foy köyünü geri al ve Alman karargâhına kadar ilerle.',
-  turns: [[90, -44], [90, 66], [90, -58], [120, 40], [120, -50], [100, 62], [90, -40]],
-  models: ['cam1', 'cam2', 'kulube2', 'kutuk2', 'torba', 'kule', 'siginak', 'kamyon', 'sherman', 'panzer4', 'cip', 'flak88', 'hangar', 'lamba3', 'lamba', 'cadir'], texs: ['kar', 'camur', 'kaya', 'tahta', 'bduvar', 'beton', 'pas', 'sac', 'oluklu', 'asfalt', 'tas', 'siva', 'cuval'],
+  models: ['cam1', 'cam2', 'kulube2', 'kutuk2', 'torba', 'kule', 'siginak', 'kamyon', 'sherman', 'panzer4', 'cip', 'flak88', 'hangar', 'lamba3', 'lamba', 'cadir'], texs: ['badana', 'kar', 'camur', 'kaya', 'tahta', 'bduvar', 'beton', 'pas', 'sac', 'oluklu', 'asfalt', 'tas', 'siva', 'cuval', 'kiremit', 'tugla'],
   sky: 'kargok', skySun: .6201, az: -128, el: 26, skyGain: 1.15, skyTint: [.96, 1, 1.06], haze: [.62, .67, .73], sun: 0xfff2e4, disc: 0, int: 2.3, hemi: 1.9, hemiC: [.74, .82, 1], env: 1.7, fog: [12, 165], exp: .84, sat: .94, con: 1, vig: .3, dust: [.95, .97, 1], weather: 'kar', snow: 1, sand: 0xc4ccd6, lamps: true, view: 175, tuft: 0xc8c6a8, rockC: 0xd0d2d6, kemerC: 0xb4b8be, grime: .2,
   ground: { a: 'camur', b: 'kar', c: 'kaya', ca: 0xa8a4a4, cb: 0xf2f5ff, cc: 0xa0a4ac, sa: 3, sb: 4, sc: 7, rb: .85 }, verge: (s, l, a, b) => Math.max(kenarli(1.5)(s, l, a, b), izli(1.2)(s, l, a, b)), bump: .28,
-  base: s => sm(60, 560, s) * 9 - sm(560, 830, s) * 7 + sm(1040, 1500, s) * 6, side: [yamac(9, 18, 1.6), yamac(10, 18, 1.6)],
-  bina: [['dagevi', 130, 1], ['dagevi', 245, -1], ['dagevi', 365, 1], ['dagevi', 440, -1], ['dagevi', 520, 1], ['karakol', 905, 1], ['karakol', 1060, -1], ['karakol', 1195, 1], ['karakol', 1465, -1], ['karakol', 1575, 1]],
-  zones: [
-    ['orman', 320, { name: 'Bois Jacques ormanı', w: 8, rough: 2.2 }],
-    ['koy', 260, { name: 'Foy köyü', w: 11, rough: 1.5, side: [yamac(8, 20, 1.2, 9), yamac(9, 20, 1.2, 9)] }],
-    ['bogaz', 250, { name: 'Buzlu boğaz', w: 5, rough: 1.2, side: [ucurum(18, 5), ucurum(20, 5)] }],
-    ['gol', 180, { name: 'Donmuş göl', w: 17, rough: 2, verge: () => 1, floor: s => -.35, side: [yamac(9, 16, 1.2, 4), yamac(9, 16, 1.2, 4)] }],
-    ['kontrol', 230, { name: 'Kontrol noktası', w: 9.5, rough: 1 }],
-    ['tunel', 160, { name: 'Karayolu tüneli', w: 4, rough: 0, side: [ucurum(18, 3, 1.4), ucurum(18, 3, 1.4)], roofed: true, dark: .5, verge: v0 }],
-    ['us', 250, { name: 'Alman karargâhı', w: 12, rough: 1 }],
+  side: [yamac(9, 18, 1.6), yamac(10, 18, 1.6)],
+  bolge: [
+    { ad: 'Bois Jacques ormanı', ana: 'Foy köy evi', gir: 'Köy evine gir', ic: 'Çatı arasından arka odalara geç', cik: 'Mahzenden dışarı çık', cokme: true, len: 240, turns: [[50, -30], [60, 34]], base: s => sm(40, 200, s) * 4, side: [yamac(9, 18, 1.6), yamac(10, 18, 1.6)], yollar: [[44, 106, 1, 3.4, 1.4, 'kaya'], [138, 208, -1, 3.4, 0, 'torba']],
+      zones: [['orman', 240, { name: 'Bois Jacques ormanı', w: 9, rough: 2 }]] },
+    { ad: 'Foy köyü', ana: 'Foy kilisesi', gir: 'Kiliseye gir', ic: 'Kriptadan dolan, kiliseyi temizle', cik: 'Papaz kapısından çık', len: 240, turns: [[55, 28], [55, -30]], side: [yamac(8, 20, 1.2, 9), yamac(9, 20, 1.2, 9)], yollar: [[40, 104, -1, 3.4, 0, 'duvar'], [140, 210, 1, 3.4, 0, 'duvar']], bina: [['dagevi', 122, 1]],
+      zones: [['koy', 240, { name: 'Foy köyü', w: 13, rough: 1.3 }]] },
+    { ad: 'Donmuş göl', ana: 'Yakıt deposu çiftliği', gir: 'Çiftliğe gir', ic: 'Mahzenden dolan, depoyu temizle', cik: 'Samanlık kapısına ulaş', len: 240, turns: [[55, -28], [60, 28]], side: [yamac(9, 16, 1.2, 4), yamac(9, 16, 1.2, 4)], yollar: [[134, 210, 1, 3.4, 0, 'torba'], [30, 86, -1, 3.2, 1.2, 'kaya']],
+      zones: [['gol', 115, { name: 'Donmuş göl', w: 17, rough: 1.6, verge: () => 1, floor: s => -.35 * sm(0, 12, s) * sm(115, 100, s) }], ['kontrol', 125, { name: 'Kontrol noktası', w: 10, rough: 1 }]] },
   ],
   build: {
     orman(a, b, K, W) { cam(a, b, K, W, .95); K.icine(a, b, .05, (s, l, o) => o < 3 && W.put('cam1', s, l, { sc: W.rr(.6, 1) }), .3); K.siperler(a + 12, b, 13, sip(K, W)); W.put('kamyon', a + 90, 4, { ry: .5, rz: .06, tint: 0xd8dce0 }); W.put('cip', a + 30, -4, { ry: .3, tint: 0x7d9670 }); W.put('sherman', a + 150, -4.6, { ry: 2.9, tint: 0xe0e4e8 }); K.yonler(a + 10, 1, [['FOY 1 KM', 1], ['NOVILLE 5 KM', 1], ['BASTOGNE 4 KM', -1]], { zemin: '#e6e1d0', renk: '#1b2233' }); K.yan(a + 70, -1, '101ST AIRBORNE|C.P.', 'haki', { w: 1.6, h: .6 }); K.yan(a + 250, 1, 'ACHTUNG|MINEN!', 'mayin'); K.icine(a, b, .2, (s, l) => W.put('dal0', s, l, { ry: W.rr(0, 6) }), .3); W.put('kulube2', a + 210, W.edges(a + 210)[1] + 3, { ry: -PI / 2, y: -.3 }); K.isik(a + 206, W.edges(a + 206)[1] - 1, 2.3, { r: 12, k: 10 }); },
-    koy(a, b, K, W) {
-      const e = s => W.edges(s); cam(a, b, K, W, .6, 9); for (const g of [-1, 1]) for (let s = a + 18 + (g > 0 ? 9 : 0); s < b - 10; s += W.rr(20, 25)) { if (W.rnd() < .6) W.put('kulube2', s, g > 0 ? e(s)[1] + 3.6 : e(s)[0] - 3.6, { ry: g > 0 ? -PI / 2 : PI / 2, y: -.15, sc: W.rr(.95, 1.15) }); else K.bina(s, g > 0 ? e(s)[1] + 4 : e(s)[0] - 4, 8, 11, 2, { m: W.pick(['tahta', 'tas']), roof: 'cati', rm: 'tahta', tint: W.pick([0xf0e2cc, 0xe0c0a0, 0xc8d0d4]), kapi: { [g > 0 ? 'sol' : 'sag']: 0 } }); K.isik(s + 1.4, g > 0 ? e(s)[1] - .7 : e(s)[0] + .7, 2.4, { r: 12, k: 13 }); }
+    *koy(a, b, K, W) {
+      const e = s => W.edges(s); cam(a, b, K, W, .6, 9); for (const g of [-1, 1]) for (let s = a + 18 + (g > 0 ? 9 : 0); s < b - 10; s += W.rr(20, 25)) { yield; if (W.rnd() < .6) W.put('kulube2', s, g > 0 ? e(s)[1] + 3.6 : e(s)[0] - 3.6, { ry: g > 0 ? -PI / 2 : PI / 2, y: -.15, sc: W.rr(.95, 1.15) }); else K.bina(s, g > 0 ? e(s)[1] + 4 : e(s)[0] - 4, 8, 11, 2, { m: W.pick(['tahta', 'tas']), roof: 'cati', rm: 'tahta', tint: W.pick([0xf0e2cc, 0xe0c0a0, 0xc8d0d4]), kapi: { [g > 0 ? 'sol' : 'sag']: 0 } }); K.isik(s + 1.4, g > 0 ? e(s)[1] - .7 : e(s)[0] + .7, 2.4, { r: 12, k: 13 }); }
       K.siperler(a + 10, b, 12, [...sip(K, W), (s, l) => W.wall('tas', s, l, 0, 4.4, 1.15, { t: .5, tint: 0xc8ccd0 })], { cift: .9 }); K.ahsapCit(a + 8, b - 8, s => e(s)[0] + .1); K.elektrik(a, b, s => e(s)[1] - .8, 36); W.put('panzer4', a + 70, 4, { ry: .3, tint: 0xe4e6ea }); W.put('kamyon', a + 180, -5, { ry: 2.8, tint: 0xd8dce0 }); K.yan(a + 6, 1, 'FOY', 'yol', { w: 1, h: .44 }); K.yan(a + 56, -1, 'CAFÉ DES ARDENNES', 'dukkan', { direk: true, y: 1.9, w: 2 }); K.yonler(a + 140, 1, [['HOUFFALIZE 12', 1], ['BASTOGNE 5', -1]], { zemin: '#e6e1d0', renk: '#1b2233' }); K.atesli(a + 120, 1);
     },
     bogaz(a, b, K, W) { K.siperler(a + 10, b, 13, sip(K, W).filter((x, i) => i != 6)); K.kenar(a, b, .4, (s, l) => W.put('cam2', s, l, { sc: W.rr(.8, 1.4) }), 12, 30, 1); for (const d of [60, 180]) K.kayakemer(a + d, 12, 9); for (let s = a + 6; s < b; s += 5) for (const g of [0, 1]) if (W.rnd() < .5) K.sarkit(s, W.edges(s)[g] + (g ? .8 : -.8), W.rr(2.5, 6)); W.put('sherman', a + 120, -2.4, { ry: .2, tint: 0xd8dce0 }); K.yan(a + 14, 1, 'GLATTEIS!', 'yasak', { w: 1.2, h: .42 }); },
