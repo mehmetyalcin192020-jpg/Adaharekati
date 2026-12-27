@@ -11,11 +11,12 @@ export function tanit(i) {
     try { const r = await fetch(url); if (!r.ok) throw r.status; const b = await r.blob(); if (n != no) return; kez = 2; V.src = adres = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); oyna(); } catch { kapat(n); }
   };
   V.onerror = hata; V.onended = () => kapat(n); V.onplaying = () => { if (n == no) W.classList.add('basladi'), clearTimeout(bekci); };
-  bekci = setTimeout(() => { if (n == no && !W.classList.contains('basladi')) kapat(n); }, 12000); oyna();
+  const nobet = () => { clearTimeout(bekci); bekci = setTimeout(() => { if (n == no && !document.hidden) kapat(n); }, 12000); };  // yavaş bağlantı: 12 sn boyunca başlayamaz ya da takılı kalırsa bekletmeden menüye döner
+  V.onwaiting = () => { if (n == no) nobet(); }; nobet(); oyna();
 }
 /** yükleme durumu, sağ üst köşede */
 export function tanitimDurum(s) { if (!W.hidden) Y.textContent = s; }
-function temizle() { clearTimeout(bekci); V.onerror = V.onended = V.onplaying = null; V.pause(); V.removeAttribute('src'); V.load(); if (adres) URL.revokeObjectURL(adres), adres = ''; }
+function temizle() { clearTimeout(bekci); V.onerror = V.onended = V.onplaying = V.onwaiting = null; V.pause(); V.removeAttribute('src'); V.load(); if (adres) URL.revokeObjectURL(adres), adres = ''; }
 function kapat(n = no) {
   if (n != no || W.hidden || W.classList.contains('bitti')) return; W.classList.add('bitti'); const m = ++no, v0 = V.volume; let k = 0;
   const f = () => { if (m != no) return; k = Math.min(1, k + .08); try { V.volume = v0 * (1 - k); } catch {} if (k < 1) return setTimeout(f, 30); temizle(); V.volume = 1; W.hidden = true; }; f();

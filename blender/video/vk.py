@@ -4,6 +4,7 @@ import bpy, os, json, math, urllib.request, time, sys
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 W = os.environ.get('CALISMA', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'calisma')); PH = W + '/ph'
+BOY = int(os.environ.get('BOY', 1440)); BUYUK = {'2k': '4k', '4k': '8k'} if BOY > 1080 else {}  # resim yüksekliği; büyük boyda doku ve gökyüzü de bir kademe büyür
 R = np.random.default_rng(7)
 def _get(u):
     for k in range(4):
@@ -17,9 +18,9 @@ def _files(ad):
 def _dl(u, p):
     if not os.path.exists(p): os.makedirs(os.path.dirname(p), exist_ok=True); b = _get(u); open(p, 'wb').write(b)
     return p
-def hdri(ad, res='2k'): return _dl(_files(ad)['hdri'][res]['hdr']['url'], f'{PH}/{ad}_{res}.hdr')
+def hdri(ad, res='2k'): res = BUYUK.get(res, res); return _dl(_files(ad)['hdri'][res]['hdr']['url'], f'{PH}/{ad}_{res}.hdr')
 def tex(ad, res='2k'):
-    f = _files(ad); o = {}
+    f = _files(ad); o = {}; res = BUYUK.get(res, res)
     for k, n in (('Diffuse', 'd'), ('diffuse', 'd'), ('nor_gl', 'n'), ('Rough', 'r'), ('Displacement', 'h')):
         if k in f and n not in o:
             q = f[k].get(res) or f[k][sorted(f[k])[0]]; t = 'jpg' if 'jpg' in q else 'png'; o[n] = _dl(q[t]['url'], f'{PH}/{ad}/{ad}_{n}_{res}.{t}')
@@ -195,16 +196,20 @@ def kam(p, h, mm=35, odak=None, f=4, rulo=0):
     return o
 def bak(o, p, h, rulo=0):
     p, h = Vector(p), Vector(h); o.location = p; q = (h - p).to_track_quat('-Z', 'Y'); o.rotation_euler = (q @ Euler((0, 0, rulo)).to_quaternion()).to_euler()
+def _boy(w, h):
+    """1080p'ye göre verilen boy -> BOY; tam sayı çıkmayan 16:9 boylar bir büyük tam orana gider"""
+    k = BOY / 1080; return (round(w * k), round(h * k)) if w * 9 != h * 16 or (w * k).is_integer() and (h * k).is_integer() else (w * 3 // 2, h * 3 // 2)
 def ciz(yol, w=1920, h=1080, spp=64, derin=True, saydam=False, kutu_=None, gurul=.03):
     """renk (yarım duyarlı EXR, doğrusal) ve derinlik + kamera dizeyi yazar; süreyi döndürür. ONIZ=1: küçük ön izleme"""
+    w, h = _boy(w, h)
     if os.environ.get('ONIZ'): yol = yol.replace('/kare/', '/oniz/'); w, h, spp = w // 3, h // 3, 30
-    s = bpy.context.scene; s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100; s.cycles.samples = max(12, int(spp * float(os.environ.get('ORNEK', .36)))); s.cycles.adaptive_threshold = gurul * 1.6; s.render.film_transparent = saydam; vl = s.view_layers[0]; vl.use_pass_z = derin
+    s = bpy.context.scene; s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100; s.cycles.samples = max(12, int(spp * float(os.environ.get('ORNEK', .5)))); s.cycles.adaptive_threshold = gurul * 1.6; s.render.film_transparent = saydam; vl = s.view_layers[0]; vl.use_pass_z = derin
     s.render.use_border = bool(kutu_); s.render.use_crop_to_border = False
     if kutu_: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = kutu_
     im = s.render.image_settings; im.media_type = 'MULTI_LAYER_IMAGE'; im.file_format = 'OPEN_EXR_MULTILAYER'; im.color_depth = '16'; im.exr_codec = 'DWAA'; s.render.filepath = yol + '.exr'; t = time.time(); bpy.ops.render.render(write_still=True)
     c = s.camera; json.dump(dict(m=[list(r) for r in c.matrix_world], f=c.data.lens / c.data.sensor_width * w, w=w, h=h), open(yol + '.json', 'w')); return time.time() - t
 def kamyaz(yol, w=1920, h=1080):
-    c = bpy.context.scene.camera; bpy.context.view_layer.update(); json.dump(dict(m=[list(r) for r in c.matrix_world], f=c.data.lens / c.data.sensor_width * w, w=w, h=h), open(yol, 'w'))
+    w, h = _boy(w, h); c = bpy.context.scene.camera; bpy.context.view_layer.update(); json.dump(dict(m=[list(r) for r in c.matrix_world], f=c.data.lens / c.data.sensor_width * w, w=w, h=h), open(yol, 'w'))
 def pano(yol, p, w=1024, spp=24):
     """su yansıması için eşdikdörtgen çevre görüntüsü (+Y ortada)"""
     s = bpy.context.scene; e = s.camera; d = bpy.data.cameras.new('p'); d.type = 'PANO'; d.panorama_type = 'EQUIRECTANGULAR'; d.clip_end = 20000; o = bpy.data.objects.new('p', d); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (math.pi / 2, 0, 0); s.camera = o; t = ciz(yol, w, w // 2, spp, False); s.camera = e; return t

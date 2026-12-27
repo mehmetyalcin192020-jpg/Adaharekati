@@ -1,8 +1,9 @@
 """Çekimleri videoya çevirir: çok çekirdekli kare üretimi, yazı, geçiş, kodlama."""
 from kurgu import *
+from fxaa import fxaa
 from multiprocessing import Pool
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-WK = os.environ.get('CALISMA', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'calisma')); K_ = WK + '/kare/'
+WK = os.environ.get('CALISMA', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'calisma')); K_ = WK + '/kare/'; BUYUK_ = H > 1080
 FONT = os.environ.get('VFONT', WK + '/Oswald.ttf')
 _fx = {}
 def fx(ad):
@@ -47,23 +48,25 @@ _Y = {}
 def yazi(s, boy, ara=0):
     k = (s, boy, ara)
     if k not in _Y:
-        f = ImageFont.truetype(FONT, boy); wd = int(sum(f.getlength(c) + ara for c in s)) + 60; im = Image.new('L', (wd, int(boy * 1.9))); d = ImageDraw.Draw(im); x = 30.
+        f = ImageFont.truetype(FONT, boy); wd = int(sum(f.getlength(c) + ara for c in s)) + round(60 * O); im = Image.new('L', (wd, int(boy * 1.9))); d = ImageDraw.Draw(im); x = 30. * O
         for c in s: d.text((x, boy * .25), c, 255, font=f); x += f.getlength(c) + ara
         a = np.asarray(im, 'f4') / 255; g = np.asarray(im.filter(ImageFilter.GaussianBlur(boy * .16)), 'f4') / 255; _Y[k] = (a, np.clip(g * 1.5, 0, 1))
     return _Y[k]
 def yaz(o, s, x, y, boy, a, ara=0, renk=(.96, .95, .91), orta=False):
+    """ölçüler 1080p'ye göre"""
     if a <= 0: return
-    m, g = yazi(s, boy, ara); h, w = m.shape; x = int(x - w / 2 if orta else x - 30); y = int(y); r = o[y:y + h, x:x + w]; r *= 1 - .55 * a * g[..., None]; r += (np.array(renk, 'f4') - r) * (m * a)[..., None]
+    x, y, boy, ara = x * O, y * O, round(boy * O), ara * O
+    m, g = yazi(s, boy, ara); h, w = m.shape; x = int(x - w / 2 if orta else x - 30 * O); y = int(y); r = o[y:y + h, x:x + w]; r *= 1 - .55 * a * g[..., None]; r += (np.array(renk, 'f4') - r) * (m * a)[..., None]
 def pen(t, a, b, g=.5): return float(np.clip(min((t - a) / g, (b - t) / g), 0, 1))
 def ustyazi(o, t, B):
     """B: yer, tarih, [(bas, son, altyazı) x2]"""
     a = pen(t, .7, 4.9, .7); e = 1 - math.exp(-max(t - .7, 0) * 2)
-    if a: yaz(o, B['yer'], 118, 768, 92, a, 5); r = o[921:924, 120:120 + int(430 * e)]; r += (np.array([.80, .62, .30], 'f4') - r) * a; yaz(o, B['tarih'], 118, 926, 40, a, 3, (.86, .84, .78))
-    for b, s, m in B['alt']: yaz(o, m, W / 2, 948, 46, pen(t, b, s, .35), .6, orta=True)
+    if a: yaz(o, B['yer'], 118, 768, 92, a, 5); r = o[round(921 * O):round(924 * O), round(120 * O):round((120 + 430 * e) * O)]; r += (np.array([.80, .62, .30], 'f4') - r) * a; yaz(o, B['tarih'], 118, 926, 40, a, 3, (.86, .84, .78))
+    for b, s, m in B['alt']: yaz(o, m, 960, 948, 46, pen(t, b, s, .35), .6, orta=True)
 def _kare(a):
     i, = a; t = i / FPS; k = 0; C = _D['cek']
     while k < len(C) - 1 and t >= C[k + 1][0]: k += 1
-    b = C[k][0]; s = C[k + 1][0] if k < len(C) - 1 else 20.; o = C[k][1](t - b, (t - b) / (s - b), i - round(b * FPS)); o = o.astype('f4'); ustyazi(o, t, _D['bilgi']); o *= np.clip(t / .8, 0, 1) * np.clip((20 - 1 / FPS - t) / .9, 0, 1); return i, (np.clip(o, 0, 1) * 255 + .5).astype('u1')
+    b = C[k][0]; s = C[k + 1][0] if k < len(C) - 1 else 20.; o = C[k][1](t - b, (t - b) / (s - b), i - round(b * FPS)); o = fxaa(o.astype('f4')) if BUYUK_ else o.astype('f4'); ustyazi(o, t, _D['bilgi']); o *= np.clip(t / .8, 0, 1) * np.clip((20 - 1 / FPS - t) / .9, 0, 1); return i, (np.clip(o, 0, 1) * 255 + .5).astype('u1')
 _D = {}
 def film(ad, cek, bilgi, kareler=None, is_=4):
     """cek: [(başlangıç sn, işlev(t, u, kare) -> 0..1 sRGB)]"""
@@ -78,12 +81,14 @@ def film(ad, cek, bilgi, kareler=None, is_=4):
             p.stdin.write(k.tobytes())
             if i % 60 == 0: print(ad, i, flush=True)
     p.stdin.close(); p.wait()
-def kodla(ad, bayt=1.68e6, ses=88):
-    """son dosya: 1080p24 H.264 High, yuv420p, faststart, AAC; tam 20 sn; iki geçişle verilen boyuta sığar"""
-    v = int((bayt - 14000) * 8 / 20 / 1000 - ses); g = f'{WK}/cikti/{ad}'; o = ['ffmpeg', '-v', 'error', '-y', '-i', g + '_ham.mkv']; r = '709'
-    c = ['-vf', 'hqdn3d=1.2:1.2:5:5,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slower', '-b:v', f'{v}k', '-maxrate', f'{v * 4}k', '-bufsize', f'{v * 8}k', '-x264-params', 'aq-mode=3:aq-strength=0.9:deblock=0,0:psy-rd=0.9,0.1:keyint=120:rc-lookahead=60', '-profile:v', 'high', '-level', '4.1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-passlogfile', g]
+def kodla(ad, bayt=float(os.environ.get('BAYT', 9.7e6 if BUYUK_ else 1.68e6)), ses=192 if BUYUK_ else 88, dene=1):
+    """son dosya: 24 kare/sn H.264 High, yuv420p, faststart, AAC; tam 20 sn; iki geçişle verilen boyuta sığar. 1440p düzey 5.0, 1080p düzey 4.1"""
+    v = int((bayt - 14000) * 8 / 20 / 1000 - ses); g = f'{WK}/cikti/{ad}'; o = ['ffmpeg', '-v', 'error', '-y', '-i', g + '_ham.mkv']; suz = os.environ.get('SUZ', 'hqdn3d=1.5:1.5:6:6' if BUYUK_ else 'hqdn3d=1.2:1.2:5:5')
+    c = ['-vf', suz + ',scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slower', '-b:v', f'{v}k', '-maxrate', f'{min(v * 4, 20000)}k', '-bufsize', f'{min(v * 8, 25000)}k', '-x264-params', 'aq-mode=3:aq-strength=0.9:deblock=0,0:psy-rd=0.9,0.1:keyint=120:rc-lookahead=60', '-profile:v', 'high', '-level', '5.0' if BUYUK_ else '4.1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-passlogfile', g]
     subprocess.run(o + c + ['-pass', '1', '-an', '-f', 'null', '/dev/null'], check=True); subprocess.run(o + ['-i', f'{WK}/ses/{ad}.wav'] + c + ['-pass', '2', '-c:a', 'aac', '-b:a', f'{ses}k', '-ar', '48000', '-t', '20', '-movflags', '+faststart', g + '.mp4'], check=True)
-    print(ad, os.path.getsize(g + '.mp4') / 1e6, 'MB', subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=nb_frames,width,height', '-of', 'csv', g + '.mp4'], capture_output=True, text=True).stdout.replace('\n', ' '), flush=True)
+    b = os.path.getsize(g + '.mp4')
+    if BUYUK_ and dene and (b > 9.95e6 or b < bayt * .96): return kodla(ad, bayt * min(bayt / b, 1.12), ses, dene - 1)  # iki geçiş hedefi tutturamadıysa düzelt
+    print(ad, b / 1e6, 'MB', subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=nb_frames,width,height', '-of', 'csv', g + '.mp4'], capture_output=True, text=True).stdout.replace('\n', ' '), flush=True)
 def calistir(v, cek, bil, sesler):
     a = sys.argv[1]
     if a == 'kare': film(v, cek, bil, [int(x) for x in sys.argv[2:]])

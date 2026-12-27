@@ -102,9 +102,9 @@ Yeni mekân: `src/yer/` içine bir dosya ekle (`zones`: bölgeler, `build`: her 
 
 ### Tanıtım videoları
 
-Bir mekân seçilince `public/assets/video/yer<sıra-1>.mp4` tam ekran oynar (`src/tanitim.js`); mekân arkada yüklenir. Dokunma, tıklama ya da herhangi bir tuş videoyu geçer. Video açılamazsa oyun beklemeden sürer. Videolar 1080p, 24 kare/sn, 20 saniye, H.264 + AAC.
+Bir mekân seçilince `public/assets/video/yer<sıra-1>.mp4` tam ekran oynar (`src/tanitim.js`); mekân arkada yüklenir. Dokunma, tıklama ya da herhangi bir tuş videoyu geçer. Video açılamazsa oyun beklemeden sürer. İnternet yavaşlayıp video 12 saniye takılı kalırsa video kapanır, oyun sürer. Videolar 2560×1440, 24 kare/sn, 20 saniye, H.264 High 5.0 + AAC 192 kbit/sn; dosya başına en çok 10 MB.
 
-Videolar `blender/video/` ile üretilir: `v<no>_sahne.py <parça>` anahtar kareleri çizer (Cycles), `v<no>_kurgu.py film` kamera hareketini, dumanı, yağmuru, suyu, izli mermileri, yazıları ve sesi ekleyip dosyayı kodlar. `v<no>_kurgu.py kare 60 200` deneme karesi verir. `ONIZ=1` sahneyi küçük ve hızlı çizer. Çalışma klasörü `CALISMA` değişkeniyle seçilir. Araştırma notları ve kaynaklar: `blender/video/ARASTIRMA.md`.
+Videolar `blender/video/` ile üretilir: `v<no>_sahne.py <parça>` anahtar kareleri çizer (Cycles), `v<no>_kurgu.py film` kamera hareketini, dumanı, yağmuru, suyu, izli mermileri, yazıları ve sesi ekleyip dosyayı kodlar. `v<no>_kurgu.py kare 60 200` deneme karesi verir. `ONIZ=1` sahneyi küçük ve hızlı çizer. Çalışma klasörü `CALISMA` değişkeniyle seçilir. `BOY` görüntü yüksekliğidir (varsayılan 1440; `BOY=1080` küçük dosyalı eski biçimi üretir, sahneler de aynı `BOY` ile çizilmelidir). 1080 üstünde 4K-8K dokular ve kenar yumuşatma (`fxaa.py`) kullanılır. Araştırma notları ve kaynaklar: `blender/video/ARASTIRMA.md`.
 
 Biten mekânlar tarayıcıda saklanır (`localStorage`, `adaHikaye`). Çömelme: `X`, dokunmatikte ÇÖMEL.
 

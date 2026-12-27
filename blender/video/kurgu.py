@@ -4,7 +4,7 @@ import numpy as np, cv2
 from numba import njit, prange
 from exr import oku
 cv2.setNumThreads(1)
-W, H, FPS = 1920, 1080, 24
+H = int(os.environ.get('BOY', 1440)); W, FPS = H * 16 // 9, 24; O = H / 1080  # O: 1080p'ye göre verilmiş piksel ölçülerinin çarpanı
 UZ = 3e4
 class Kam:
     def __init__(s, m, f, w=W, h=H): s.m = np.array(m, 'f8'); s.f = f; s.w, s.h = w, h; s.i = np.linalg.inv(s.m); s.p = s.m[:3, 3]
@@ -100,6 +100,7 @@ def _kenar_temizle(c, z):
             for a in range(-1, 2):
                 for b in range(-1, 2):
                     if z[y + a, x + b] < z[y, x] * .94: K[y, x] = 1
+                    elif z[y + a, x + b] > z[y, x] * 1.3 and K[y, x] == 0: K[y, x] = 2  # ön kenar: parlak gökle karışan piksel, sis eklenince açık çizgi olur
     for y in prange(3, h - 3):
         for x in range(3, w - 3):
             if K[y, x]:
@@ -109,7 +110,7 @@ def _kenar_temizle(c, z):
                         if not K[y + a, x + b] and abs(z[y + a, x + b] - z[y, x]) < .05 * z[y, x]:
                             n += 1
                             for k in range(3): r[k] += c[y + a, x + b, k]
-                if n > 5:
+                if n > 5 and (K[y, x] == 1 or c[y, x, 1] * n > r[1] * 1.15):
                     for k in range(3): o[y, x, k] = r[k] / n
     return o
 @njit(parallel=True, fastmath=True, cache=True)

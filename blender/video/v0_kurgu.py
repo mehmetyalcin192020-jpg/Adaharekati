@@ -45,7 +45,7 @@ def s2(t, u, i):
     for x, y, t0, g in ((-35, 215, 14, 30), (22, 225, 50, 30), (-10, -160, 80, 14)): oyna(img, zb, C, 'toprak', i - t0, (x, y, 2), g, isik=(.95, .95, 1), ort=(.45, .48, .52), al=(.3, .29, .27), yum=20)
     if 'tek' not in _m: c, z = oku(K + 's2_0.exr'); _m['tek'] = (c, z)
     c, z = _m['tek']; h0, w0 = c.shape[:2]; yy, xx = np.mgrid[0:H, 0:W].astype('f4'); r = rl * .35; X = (xx - W / 2) * math.cos(r) - (yy - H / 2) * math.sin(r); Y = (xx - W / 2) * math.sin(r) + (yy - H / 2) * math.cos(r); q = 1.06 - .05 * u
-    dx = 7 * math.sin(t * 1.9) + 5 * np.sin(xx / 260 + t * 2.3); dy = 11 * math.sin(t * 2.3 + .6) + 5 * np.sin(xx / 210 + t * 1.8 + 2) * np.clip((yy - 250) / 300, 0, 1); k = cv2.remap(c, (X / q + dx + w0 / 2).astype('f4'), (Y / q + dy + h0 / 2).astype('f4'), cv2.INTER_LINEAR)
+    dx = O * (7 * math.sin(t * 1.9) + 5 * np.sin(xx / 260 / O + t * 2.3)); dy = O * (11 * math.sin(t * 2.3 + .6) + 5 * np.sin(xx / 210 / O + t * 1.8 + 2) * np.clip((yy / O - 250) / 300, 0, 1)); k = cv2.remap(c, (X / q + dx + w0 / 2).astype('f4'), (Y / q + dy + h0 / 2).astype('f4'), cv2.INTER_LINEAR)
     for t0, x in ((20, -1.0), (66, 1.4), (96, -.3)):  # pruvadan aşan serpinti
         if 0 <= i - t0 < 40: s = isikla(fx('serpinti')[i - t0], (.66, .70, .74), (.2, .22, .24), (1, 1, 1)); kart(img, np.full((H, W), 9e3, 'f4'), Kam(np.array([[1, 0, 0, 0], [0, 0, -1, -9.], [0, 1, 0, 0], [0, 0, 0, 1]], float), W * .8), (x, 0, .1), 7.5, s, a=.75)
     img = img * (1 - k[..., 3:]) + k[..., :3] * np.array([.88, .92, .98], 'f4')

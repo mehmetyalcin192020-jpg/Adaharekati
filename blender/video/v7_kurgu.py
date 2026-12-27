@@ -26,7 +26,7 @@ def s3(t, u, i):
     for dx, dy, k in ((-3.1, 2.0, 0), (3.3, 3.2, 13), (-3.6, 6.5, 21), (3.0, 8, 7)): y = Y + dy; X, Z_ = yol(y); figur(img, zb, C, 'v7_alm', i * 1.05 + k, (X + dx, y, Z_ + .30), yum=.4)
     D = max(Y - C.p[1], 1); img = sis(img, zb, C, .029, tuple(.80 * c for c in PUS), t=t, dalga=.5, ruz=(1.2, .3)); far = max(0, 1 - D / 40)
     for sx in (-1.45, .32):  # kısılmış farlar
-        P = np.array([x + sx, Y - 2.75, z + 1.05]); g = math.exp(-.030 * D) * 1.2; cizgi(img, zb, C, P, P + [.05, 0, 0], .055, (7, 6.2, 4.6), g); p = C.izd(P); yy, xx = np.mgrid[0:H:4, 0:W:4]; h = np.exp(-(((xx - p[0]) ** 2 + (yy - p[1]) ** 2) / (30 + 1500 / D) ** 2) * .5) * .11 + np.exp(-(((xx - p[0]) ** 2 + (yy - p[1]) ** 2) / (90 + 4000 / D) ** 2) * .5) * .035; img += cv2.resize(h.astype('f4'), (W, H))[..., None] * np.array([1, .88, .66], 'f4')
+        P = np.array([x + sx, Y - 2.75, z + 1.05]); g = math.exp(-.030 * D) * 1.2; cizgi(img, zb, C, P, P + [.05, 0, 0], .055, (7, 6.2, 4.6), g); p = C.izd(P); yy, xx = np.mgrid[0:H:4, 0:W:4]; h = np.exp(-(((xx - p[0]) ** 2 + (yy - p[1]) ** 2) / (30 + 1500 / D) ** 2 / O ** 2) * .5) * .11 + np.exp(-(((xx - p[0]) ** 2 + (yy - p[1]) ** 2) / (90 + 4000 / D) ** 2 / O ** 2) * .5) * .035; img += cv2.resize(h.astype('f4'), (W, H))[..., None] * np.array([1, .88, .66], 'f4')
     kar('kar3', 900).ciz(img, zb, C, t); return renkle(img, kare=i, **GR)
 def s4(t, u, i):
     M = mek('s4_0', 's4_1'); C = salla(kara(M.K[0][2], M.K[1][2], u), t, .005, .7); img, zb = M.ver(C, u); S = np.array(tek('iz', lambda: json.load(open(K + 'iz.json')))); L = [(9 + k * 5.4 + (k % 2) * .8, (-.55 if k % 2 else .55), k * 7) for k in range(6)]

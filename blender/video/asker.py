@@ -136,6 +136,14 @@ def kumas(ad, renk, k=1):
         n = m.node_tree.nodes; l = m.node_tree.links; c = n.new('ShaderNodeTexCoord'); t = n.new('ShaderNodeTexNoise'); t.name = 'dk'; t.inputs['Scale'].default_value = 38; t.inputs['Detail'].default_value = 6; b = n.new('ShaderNodeBump'); b.inputs['Strength'].default_value = .5; b.inputs['Distance'].default_value = .006; l.new(c.outputs['Object'], t.inputs[0]); l.new(t.outputs[0], b.inputs['Height']); l.new(b.outputs[0], n['Principled BSDF'].inputs['Normal'])
         n['Principled BSDF'].inputs['Sheen Weight'].default_value = .25; n['Principled BSDF'].inputs['Sheen Roughness'].default_value = .5
     return m
+def tenmal():
+    """ten + kısa kesilmiş saç: saç çizgisi 'sac' özniteliğinden, tel tel düzensiz"""
+    if 'ten' in bpy.data.materials: return bpy.data.materials['ten']
+    m = mal('ten', (.42, .235, .155), .55, 0, .5, (.20, .10, .06), 9, kab=.1); n = m.node_tree.nodes; l = m.node_tree.links; p = n['Principled BSDF']; a = n.new('ShaderNodeAttribute'); a.attribute_name = 'sac'; c = n.new('ShaderNodeTexCoord')
+    w = n.new('ShaderNodeMapping'); w.inputs['Scale'].default_value = (520, 520, 70); g = n.new('ShaderNodeTexNoise'); g.inputs['Detail'].default_value = 3; l.new(c.outputs['Object'], w.inputs[0]); l.new(w.outputs[0], g.inputs['Vector'])
+    k = n.new('ShaderNodeMath'); k.operation = 'MULTIPLY_ADD'; k.inputs[1].default_value = .016; k.inputs[2].default_value = -.008; l.new(g.outputs[0], k.inputs[0]); t = n.new('ShaderNodeMath'); l.new(a.outputs['Fac'], t.inputs[0]); l.new(k.outputs[0], t.inputs[1])
+    r = n.new('ShaderNodeMapRange'); r.inputs[1].default_value = -.004; r.inputs[2].default_value = .008; l.new(t.outputs[0], r.inputs[0]); h = n.new('ShaderNodeMix'); h.data_type = 'RGBA'; h.inputs[6].default_value = (.040, .025, .016, 1); h.inputs[7].default_value = (.018, .011, .008, 1); l.new(g.outputs[0], h.inputs[0])
+    x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; l.new(r.outputs[0], x.inputs[0]); l.new(p.inputs['Base Color'].links[0].from_socket, x.inputs[6]); l.new(h.outputs[2], x.inputs[7]); l.new(x.outputs[2], p.inputs['Base Color']); return m
 class Asker:
     """tur: KIYAFET anahtarı; canta/tufek seçimlik. poz(...) çağrısının sonucu .uygula ile işlenir"""
     def __init__(s, tur='abd', tufek=True, canta=True, ad=None, miger_=None):
@@ -147,8 +155,9 @@ class Asker:
             s.L.append((o, V, Wt)); return o
         def bir(b, n): w = np.zeros((n, 21)); w[:, IX[b]] = 1; return w
         V, F, Wt, pr = G['kum']; ek(V, F, Wt, M0, True, pr[F[:, 0]].astype('i4'))
-        ten = mal('ten', (.42, .235, .155), .55, 0, .5, (.20, .10, .06), 9, kab=.1); V, F, Wt = G['ten']; F = np.asarray(F); h = H[IX['head']]; q = np.asarray(V)[F].mean(1) - h; sac = (q[:, 1] > .012 - .35 * np.clip(q[:, 2] + .02, 0, 1)) & (q[:, 2] < .012) & ((np.abs(q[:, 0]) < .070) | (q[:, 2] < -.045) & (np.abs(q[:, 0]) < .11))
-        ek(V, F, Wt, [ten, mal('sac', (.030, .019, .012), .75, 0, .5, (.012, .008, .006), 60, kab=.6)], True, sac.astype('i4'))
+        ten = tenmal(); V, F, Wt = G['ten']; q = np.asarray(V) - H[IX['head']]; x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
+        sac = np.minimum(np.minimum(y - .012 + .35 * np.clip(z + .02, 0, 1), .012 - z), np.maximum(.070 - x, np.minimum(-.045 - z, .11 - x)))  # saç sınırına işaretli uzaklık: çizgi yüzlere değil dokuya göre kesilir
+        o = ek(V, F, Wt, ten); o.data.attributes.new('sac', 'FLOAT', 'POINT').data.foreach_set('value', sac.astype('f4'))
         V, F, Wt = G['bot']; ek(V, F, Wt, mal('bot', (.045, .028, .018), .55, 0, .7, (.10, .085, .06), 12))
         kay = kumas(f'{tur}_k', K[3]); by = G['bel']; x = KIYAFET[tur]; ek(*halka(by + .005, .168, .128, .05, .012), bir('hips', 160), kay)
         for sx in (-1, 1):  # omuz askıları

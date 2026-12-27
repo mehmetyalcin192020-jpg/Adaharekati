@@ -42,7 +42,7 @@ def s3(t, u, i):
     for k, (d, g, a_) in enumerate(((9, 11, .7), (5.5, 8, .6), (3.5, 6, .45))): oyna(img, dt, C0, 'toz', i + k * 23, (1.5 + (k - 1) * 2.2, z + d, -.3), g, True, 1, a=a_, yum=3, **TZ)
     if z < 9:  # palet yanından savrulan toz
         for sg in (-1, 1): oyna(img, dt, C0, 'toz', i + 9 * sg + 20, (1.5 + sg * 1.6, max(z - .8, 1.5), -.4), 3.2, True, 1.2, a=.55 * min(1, (9 - z) / 4), yum=1.5, **TZ)
-    topak(img, dt, C0, (i * 2) % 40, i // 20, (.4, max(z - 1, 2), 0), 3, 26, .018, renk=(.30, .22, .14)); g = .006 * min(1, 4 / max(z, 1)); C = C0; img = ruzg(img, dt, C, t, .4); A_ = np.float32([[1.03, 0, -.015 * W + 900 * g * math.sin(i * 1.9)], [0, 1.03, -.015 * H + 1200 * g * math.sin(i * 2.7)]]); img = cv2.warpAffine(img.astype('f4'), A_, (W, H), borderMode=cv2.BORDER_REPLICATE); return renkle(img, kare=i, **{**GR, 'kont': 1.24, 'doy': .74})
+    topak(img, dt, C0, (i * 2) % 40, i // 20, (.4, max(z - 1, 2), 0), 3, 26, .018, renk=(.30, .22, .14)); g = .006 * min(1, 4 / max(z, 1)); C = C0; img = ruzg(img, dt, C, t, .4); A_ = np.float32([[1.03, 0, -.015 * W + 900 * O * g * math.sin(i * 1.9)], [0, 1.03, -.015 * H + 1200 * O * g * math.sin(i * 2.7)]]); img = cv2.warpAffine(img.astype('f4'), A_, (W, H), borderMode=cv2.BORDER_REPLICATE); return renkle(img, kare=i, **{**GR, 'kont': 1.24, 'doy': .74})
 def s4(t, u, i):
     M = mek('s4_0', 's4_1'); C = salla(kara(M.K[0][2], M.K[1][2], u), t, .007, 1.0); img, zb = M.ver(C, u)
     for x, y, g, f in ((-60, 260, 50, 0), (70, 300, 60, 40), (16, 200, 30, 70)): oyna(img, zb, C, 'sutun', i + f, (x, y, 0), g, True, .5, isik=(.8, .62, .46), ort=(.28, .27, .27), al=(.10, .09, .085), a=.92, yum=14)

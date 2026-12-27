@@ -28,8 +28,8 @@ def s2(t, u, i):
     if q > 0: topak(img, zb, C, q, 5, (-1.5, 15, 2.4), 7, 130, .022)
     tek('y2', lambda: Yagis(1300, (9, 14, 7), (-.9, .4, -9), .04, .0014, (.50, .54, .58), .34, tohum=5)).ciz(img, zb, C, t); return renkle(img, kare=i, **{**GR, 'poz': 1.25})
 def s3(t, u, i):
-    a, da = tek('s3', lambda: oku(K + 's3_0.exr')); b, _ = tek('s3i', lambda: oku(K + 's3_isik.exr')); g = Kam.oku(K + 's3_0.json'); n, v = tek('nm', lambda: [np.array(q) for q in json.load(open(K + 'namlu.json'))]); T = (9, 78); q = min((i - k for k in T if i >= k), default=999); C = Kam(g.m, g.f); s = 9 * math.exp(-q / 7) * math.sin(q * 1.9) if q < 40 else 0; e = math.exp(-q * .62) if q < 14 else 0
-    img = a[..., :3] * 1.0 + b[..., :3] * e * 1.0; z = da.copy(); k = 1.035 - .03 * u; A = np.float32([[k, 0, (1 - k) * W / 2 + 4 * math.sin(t * 1.3)], [0, k, (1 - k) * H / 2 + s]]); img = cv2.warpAffine(img, A, (W, H), borderMode=cv2.BORDER_REPLICATE); z = cv2.warpAffine(z, A, (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); img = sis(img, z, C, .009, (.085, .10, .125), t=t, dalga=.4); img += e * np.array([.05, .028, .012], 'f4') * np.exp(-z / 60)[..., None]
+    a, da = tek('s3', lambda: oku(K + 's3_0.exr')); b, _ = tek('s3i', lambda: oku(K + 's3_isik.exr')); g = Kam.oku(K + 's3_0.json'); n, v = tek('nm', lambda: [np.array(q) for q in json.load(open(K + 'namlu.json'))]); T = (9, 78); q = min((i - k for k in T if i >= k), default=999); C = Kam(g.m, g.f); s = 9 * O * math.exp(-q / 7) * math.sin(q * 1.9) if q < 40 else 0; e = math.exp(-q * .62) if q < 14 else 0
+    img = a[..., :3] * 1.0 + b[..., :3] * e * 1.0; z = da.copy(); k = 1.035 - .03 * u; A = np.float32([[k, 0, (1 - k) * W / 2 + 4 * O * math.sin(t * 1.3)], [0, k, (1 - k) * H / 2 + s]]); img = cv2.warpAffine(img, A, (W, H), borderMode=cv2.BORDER_REPLICATE); z = cv2.warpAffine(z, A, (W, H), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE); img = sis(img, z, C, .009, (.085, .10, .125), t=t, dalga=.4); img += e * np.array([.05, .028, .012], 'f4') * np.exp(-z / 60)[..., None]
     for j, k0 in enumerate(T):
         q = i - k0
         if 0 <= q < 60: L = 1 + 9 * math.exp(-q * .6); oyna(img, z, C, 'patlama', q, n + v * (1 + 5 * (1 - math.exp(-q / 8))) + np.array([0, 0, -2.2]), 5.4, isik=(.20 * L, .18 * L, .16 * L), ort=(.09, .10, .13), al=(.5, .5, .5), a=.85 * math.exp(-q / 34), ates=3, yum=2)
@@ -41,7 +41,7 @@ def s4(t, u, i):
     for x, y, t0, g in T:
         q = i - t0
         if q < 0: continue
-        e = math.exp(-q * .33); P = C.izd([x, y, 3.]); yy, xx = np.mgrid[0:H, 0:W]; h = np.exp(-(((xx - P[0]) / 330) ** 2 + ((yy - P[1]) / 200) ** 2)) + .12; img += (h * e * (zb > 40) * .9 + h * e * .10)[..., None].astype('f4') * np.array([1, .52, .20], 'f4'); L = 1 + 14 * e; oyna(img, zb, C, 'toprak', q, (x, y, -.3), g, isik=(.12 * L, .10 * L, .09 * L), ort=(.07, .08, .10), al=(.30, .26, .22), ates=4, yum=10); topak(img, zb, C, q, t0, (x, y, 1), 15, 60, .07, parla=(4, 1.7, .5)); G += e / (1 + y / 60)
+        e = math.exp(-q * .33); P = C.izd([x, y, 3.]); yy, xx = np.mgrid[0:H, 0:W]; h = np.exp(-(((xx - P[0]) / 330 / O) ** 2 + ((yy - P[1]) / 200 / O) ** 2)) + .12; img += (h * e * (zb > 40) * .9 + h * e * .10)[..., None].astype('f4') * np.array([1, .52, .20], 'f4'); L = 1 + 14 * e; oyna(img, zb, C, 'toprak', q, (x, y, -.3), g, isik=(.12 * L, .10 * L, .09 * L), ort=(.07, .08, .10), al=(.30, .26, .22), ates=4, yum=10); topak(img, zb, C, q, t0, (x, y, 1), 15, 60, .07, parla=(4, 1.7, .5)); G += e / (1 + y / 60)
     yag().ciz(img, zb, C, t); img = parlama(img, 1, .16); return renkle(img, kare=i, **{**GR, 'poz': 1.9, 'doy': .8})
 CEK = [(0, s1), (5.2, s2), (10.2, s3), (15.2, s4)]
 BIL = dict(yer='ANZİO', tarih='İTALYA  •  ŞUBAT 1944', alt=[(5.8, 9.7, 'Kurutulmuş bataklıkta siperler suyla doluyor.'), (15.7, 19.2, 'Çıkarma birlikleri dört ay boyunca top ateşi altında kalacak.')])
