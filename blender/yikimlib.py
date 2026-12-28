@@ -1,6 +1,6 @@
 # Yıkılan yapılar için ortak takım: duvarlar düzensiz parçalara bölünür, Blender'ın katı cisim benzetimi (Bullet) çöküşü hesaplar,
 # kare kare konum/dönme ilk düğümün extras alanına yazılır (oyunda src/olay.js Sahne.yikim oynatır; her parça bir kemik)
-# Oyun eksenleri: x sağ, y yukarı, z öne (yola). Kullananlar: evyik.py (Arnhem), siginakyik.py (Omaha), tavanyik.py (Berlin), salonyik.py ve bacayik.py (Kızıl Ekim), ciftyik.py (Anzio), kuleyik.py (Ardenler)
+# Oyun eksenleri: x sağ, y yukarı, z öne (yola). Kullananlar: evyik.py (Arnhem), siginakyik.py (Omaha), tavanyik.py (Berlin), salonyik.py ve bacayik.py (Kızıl Ekim), ciftyik.py (Anzio), kuleyik.py (Ardenler), kopruyik.py ve yamacyik.py (Kasserine), suryik.py (Mandalay)
 import bpy, bmesh, sys, math, base64, os, random
 import numpy as np
 from mathutils import Vector, Matrix, noise
@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import gltf
 gltf.OUT = os.environ.get('CIKTI', '.') + '/'; random.seed(7); R = random.uniform
 B = lambda v: Vector((v[0], -v[2], v[1]))  # oyun -> blender
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)  # blender -> oyun
-AGIR = dict(ftugla=180, tugla=180, tas=220, beton=230, bduvar=220, kiremit=110, tahta=60, siva=150, sac=700, pas=700, cakilz=170, camur=170, parke=220, asfalt=200, oluklu=300, kizil=170)
+AGIR = dict(kaya=230, ftugla=180, tugla=180, tas=220, beton=230, bduvar=220, kiremit=110, tahta=60, siva=150, sac=700, pas=700, cakilz=170, camur=170, parke=220, asfalt=200, oluklu=300, kizil=170)
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; PAR = []; ENGEL = []
 def hucre(a0, a1, n, d=.22):
     k = [a0 + (a1 - a0) * i / n for i in range(n + 1)]; w = (a1 - a0) / n; return [k[0]] + [v + R(-d, d) * w for v in k[1:-1]] + [k[-1]]
@@ -108,7 +108,7 @@ def kos(ad, kare=150, surt=.8, dur_esik=.03, baglar=None):
         for i in range(n):
             q = Matrix((don[f, i] @ d0[i].T).tolist()).to_quaternion(); v = np.array([q.x, q.y, q.z, q.w]); Q[f, i] = -v if f and v @ Q[f - 1, i] < 0 else v
     dur = [f for f in range(N) if np.abs(poz[f:] - poz[-1]).max() < dur_esik]; son = min(dur[0] + 2 if dur else N, N); F = list(range(0, son, 2)); print('bitiş karesi', son, 'saklanan', len(F), flush=True)
-    lo, hi = poz.min((0, 1)), poz.max((0, 1)); p16 = np.round((poz[F] - lo) / (hi - lo) * 65535).astype('<u2'); q16 = np.round(Q[F] * 32767).astype('<i2'); g = gltf.G(); gr = {}; kutu = []
+    lo, hi = poz.min((0, 1)), poz.max((0, 1)); p16 = np.round((poz[F] - lo) / (hi - lo) * 65535).astype('<u2'); q16 = np.round(Q[F] * 32767).astype('<i2'); g = gltf.G(); gr = {}; kutu = []; kp = []
     for i, (o, p) in enumerate(zip(O, PAR)):
         me = ag(p, False); me.calc_loop_triangles(); V = np.array([v.co[:] for v in me.vertices]) @ C.T; t = np.array([x.vertices[:] for x in me.loop_triangles]); w0 = V[t]; nn = np.cross(w0[:, 1] - w0[:, 0], w0[:, 2] - w0[:, 0]); nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12; a = np.abs(nn).argmax(1); uv = np.zeros((len(t), 3, 2))
         for k, (u, v) in enumerate(((2, 1), (0, 2), (0, 1))): m = a == k; uv[m, :, 0] = w0[m][:, :, u]; uv[m, :, 1] = w0[m][:, :, v]
@@ -119,9 +119,10 @@ def kos(ad, kare=150, surt=.8, dur_esik=.03, baglar=None):
             e = int(g_.argmax()); m = int(np.ceil(g_[e] / 1.1)); D0 = np.array(Matrix.Rotation(p['don'][1], 3, p['don'][0])) if p['don'] else np.eye(3); o0 = (p['a'] + p['b']) / 2
             for x in range(m): lo_, hi_ = p['a'].copy(), p['b'].copy(); lo_[e], hi_[e] = p['a'][e] + g_[e] * x / m, p['a'][e] + g_[e] * (x + 1) / m; K = np.array([c for c in np.ndindex(2, 2, 2)]) * (hi_ - lo_) + lo_ - o0; K = K @ (don[-1, i] @ d0[i].T @ D0).T + poz[-1, i]; kutu.append([round(float(v), 2) for v in (*K.min(0), *K.max(0))])
         else: kutu.append([round(float(v), 2) for v in (*q.min(0), *q.max(0))])
+        kp += [i] * (len(kutu) - len(kp))
     for sm, l in gr.items():
         P, Nn, U, J, C3 = [np.concatenate(x) for x in zip(*l)]; f, tr = gltf.weld(P, Nn, U, J[:, None].astype(float)); j = np.zeros((len(f), 4)); j[:, 0] = J[f]; w = np.zeros((len(f), 4)); w[:, 0] = 255; g.node('v_' + sm, [g.prim(P[f], Nn[f], U[f], tr, g.mat(sm), J=j, W=w, C=np.c_[C3[f], np.ones(len(f))])])
-    b64 = lambda a: base64.b64encode(a.tobytes()).decode(); g.j['nodes'][0]['extras'] = dict(n=n, kare=len(F), adim=2 / 30, lo=lo.tolist(), hi=hi.tolist(), p=b64(p16), q=b64(q16), kutu=kutu, agir=[int(o.rigid_body.mass > 90) for o in O]); g.save(ad)
+    b64 = lambda a: base64.b64encode(a.tobytes()).decode(); g.j['nodes'][0]['extras'] = dict(n=n, kare=len(F), adim=2 / 30, lo=lo.tolist(), hi=hi.tolist(), p=b64(p16), q=b64(q16), kutu=kutu, kp=kp, agir=[int(o.rigid_body.mass > 90) for o in O]); g.save(ad)
     if os.environ.get('BAK'):  # hızlı göz denetimi: tepeden ve yandan kutu çizimi
         from PIL import Image, ImageDraw
         sec = [0, son // 4, son // 2, son - 1]; im = Image.new('RGB', (1600, 1000), (200, 205, 210)); d = ImageDraw.Draw(im); ol = 400 / 26

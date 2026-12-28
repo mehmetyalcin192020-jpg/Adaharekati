@@ -89,9 +89,9 @@ export class Sahne {
   kopuk(p, n = 4, k = 1, v = 2) { for (let i = 0; i < n; i++) { D1.set(rand(-1, 1) * k, 0, rand(-1, 1) * k).add(p); particle(D1, { color: 0xc8d6dc, size: 1.1 * k, grow: 1.6 * k, life: rand(.7, 1.5), a: .4, vy: rand(.3, 1) * v, vx: rand(-1, 1) * v, vz: rand(-1, 1) * v, g: 3, drag: 1 }); } }
   /** sarsıntı: uzaklıkla azalır */
   sars(p, k = 1) { P.shake = Math.max(P.shake, Math.min(1.5, k * 60 / (p.distanceTo(camera.position) + 40))); }
-  /** dış alanın yol ağını yeni engellerle yeniden kurar (kareye bölünmüş) */
+  /** dış alanın yol ağını yeni engellerle yeniden kurar; agBas: geri dönüş kapandıysa ağın başladığı yer (kareye bölünmüş) */
 yolAgi() {
-    if (this.B) return; const W = this.W, ek = [...this.col, ...(this.agEk ?? [])].map(c => { let hs = 0, e = 1e9; for (let s = 0; s <= W.len; s += 6) { const q = W.path.at(s, 0, D1), r = (q.x - c.x) ** 2 + (q.z - c.z) ** 2; if (r < e) { e = r; hs = s; } } const p = W.path.project(c.x, c.z, hs, {}); return { ...c, s: p.s, tall: c.y1 - W.h(p.s, p.l) }; }), n = new YolNav({ __proto__: W, col: [...W.col, ...ek] }, this.S);
+    if (this.B) return; const W = this.W, ek = [...this.col, ...(this.agEk ?? [])].map(c => { let hs = 0, e = 1e9; for (let s = 0; s <= W.len; s += 6) { const q = W.path.at(s, 0, D1), r = (q.x - c.x) ** 2 + (q.z - c.z) ** 2; if (r < e) { e = r; hs = s; } } const p = W.path.project(c.x, c.z, hs, {}); return { ...c, s: p.s, tall: c.y1 - W.h(p.s, p.l) }; }), n = new YolNav({ __proto__: W, agBas: this.agBas, col: [...W.col, ...ek] }, this.S);
     this.S.sirala(function* () { yield* n.kur(); for (const k of ['free', 'top', 'dk', 'yy', 'ok', 'que', 'cov', 'rm', 'dist', 'fc', 'sayi']) W.nav[k] = n[k]; }());
   }
 

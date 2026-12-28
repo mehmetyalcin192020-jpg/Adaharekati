@@ -48,7 +48,7 @@ Yazı tipleri (`src/fonts`): Saira Stencil One ve Saira Semi Condensed, Omnibus-
 - `story/parca.gltf.json` (`blender/parcalar.py`): tel, çit, konteyner, sandık, pencere, kapı, direk, makine, top, sandal gibi parçalar.
 - `models/palmiye` (`blender/palmiye.py`): dört palmiye.
 - Poly Haven ve Mint modelleri (`blender/gelistir.py`): asıl yüksek ayrıntılı modelden yeniden çıkarıldı; gölge, kir ve kenar aşınması Cycles ile pişirilip dokulara işlendi. `agac`, `bitki`, `cali`, `kiyi` daha önce benzer yolla işlenmişti. `egrelti` (`blender/egrelti.py`) kemerlendi ve gölgelendi.
-- Görev eşyaları ve olay modelleri (`blender/arac/gorev.py`, `gorev2.py`, `gorev3.py`, `gemibas.py`, `gemikic.py`, `mlbot.py`) ile yıkım benzetimleri (`blender/vincev.py`, `evyik.py`, `siginakyik.py`, `tavanyik.py`, `bacayik.py`, `salonyik.py`, `ciftyik.py`, `kuleyik.py`).
+- Görev eşyaları ve olay modelleri (`blender/arac/gorev.py`, `gorev2.py`, `gorev3.py`, `gorev4.py`, `toplar.py`, `gemibas.py`, `gemikic.py`, `mlbot.py`) ile yıkım benzetimleri (`blender/vincev.py`, `evyik.py`, `siginakyik.py`, `tavanyik.py`, `bacayik.py`, `salonyik.py`, `ciftyik.py`, `kuleyik.py`, `kopruyik.py`, `yamacyik.py`, `suryik.py`).
 - Askerler (`blender/asker`), tüfek, kollar ve el bombası (`blender/silah`), tank ve kamyon (`blender/arac`), bitkiler (`blender/bitki`).
 - Binaların iç ışığı (`blender/isik.py`): lamba, gök ve seken ışık Cycles ile pişirildi.
 

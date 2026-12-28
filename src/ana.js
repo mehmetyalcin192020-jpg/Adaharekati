@@ -60,7 +60,7 @@ export class Ana {
   /** kameraya göre: döşeme yalnızca yakındayken çizilir */
   update(cam) { const d = Math.hypot(cam.x - this.x, cam.z - this.z); for (const o of this.oda) o.visible = d < this.R + 32; if (this.halos) this.halos.visible = d < this.R + 60; for (const k in this.kapi) this.kapi[k].update(); this.yakin = d; }
   /** geride kaldı: içi, engelleri ve yol ağı bellekten atılır, yalnızca dış kabuğu kalır */
-  kabuk() { for (const o of [...this.group.children]) if (o.userData.oda) { o.geometry.dispose(); this.group.remove(o); } this.oda = []; if (this.halos) { this.group.remove(this.halos); this.halos.geometry.dispose(); this.halos.material.dispose(); this.halos = null; } this.nav = null; this.lamps = []; shadowDirty(); }
+  kabuk() { if (this.sahne) { this.group.remove(this.sahne.g); this.sahne.at(); this.sahne = null; } /* görev eşyalarının dokuları bölgeyle atılır */ for (const o of [...this.group.children]) if (o.userData.oda) { o.geometry.dispose(); this.group.remove(o); } this.oda = []; if (this.halos) { this.group.remove(this.halos); this.halos.geometry.dispose(); this.halos.material.dispose(); this.halos = null; } this.nav = null; this.lamps = []; shadowDirty(); }
   dispose() { scene.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); if (o.isPoints) o.material.dispose(); }); this.sol = []; this.col = []; this.nav = null; shadowDirty(); }
 }
 

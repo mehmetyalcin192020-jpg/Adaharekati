@@ -33,7 +33,7 @@ export class YolNav extends Nav {
       }
     }
     /* baştan yürüyerek varılabilen hücreler */
-    yield; const seen = this.ok = new Uint8Array(N * M), que = this.que = new Int32Array(N * M); let n = 0; for (let k = 0; k < M; k++) { const j = Math.floor(3 / D) * M + k; if (free[j] && Math.abs(k - H) < 7) { seen[j] = 1; que[n++] = j; } }
+    yield; const seen = this.ok = new Uint8Array(N * M), que = this.que = new Int32Array(N * M); let n = 0; for (let k = 0; k < M; k++) { const j = Math.floor((W.agBas ?? 3) / D) * M + k; if (free[j] && Math.abs(k - H) < 7) { seen[j] = 1; que[n++] = j; } }
     for (let h = 0; h < n; h++) { if (h % 6000 == 5999) yield; const j = que[h], a = j / M | 0, k = j % M; for (const [x, y] of NB) { const o = this.go(j, a, k, x, y); if (o >= 0 && !seen[o]) { seen[o] = 1; que[n++] = o; } } }
     /* siper: 1 alçak (üstünden ateş edilir), 2 yüksek; oyuncunun geldiği yönde */
     yield; const cov = this.cov = new Uint8Array(N * M); for (let j = 4 * M; j < N * M; j++) if (seen[j]) { let t = 0; for (let i = 1; i < 5; i++) t = Math.max(t, top[j - i * M]); cov[j] = t > 80 ? 2 : t > 36 ? 1 : 0; }

@@ -2,7 +2,7 @@
 # kullanım: yikimduzelt.py <dosya.gltf.json> <x sınırı> <z ileri sınırı> <z geri sınırı>
 import sys,json,base64,numpy as np
 f=sys.argv[1];X,Z1,Z0=map(float,sys.argv[2:5]);j=json.load(open(f));u=[n['extras'] for n in j['nodes'] if n.get('extras',{}).get('kare')][0];n,K=u['n'],u['kare']
-lo,hi=np.array(u['lo']),np.array(u['hi']);p=np.frombuffer(base64.b64decode(u['p']),'<u2').reshape(K,n,3)/65535*(hi-lo)+lo;say=0
+lo,hi=np.array(u['lo']),np.array(u['hi']);p=np.frombuffer(base64.b64decode(u['p']),'<u2').reshape(K,n,3)/65535*(hi-lo)+lo;say=0;u.pop('kp',None)
 for i in range(n):
     q=p[:,i];son=q[-1];hiz=np.abs(q[-1]-q[-6]).max()
     if son[1]>1.2 and hiz>.25:q[int(np.argmax(q[:,1])):]=p[-1,(i+1)%n]*[1,.3,1];say+=1;continue

@@ -5,6 +5,8 @@ import { camera } from '../scene.js';
 import { sfx } from '../audio.js';
 import { msg, hurt } from '../game.js';
 import { particle } from '../effects.js';
+import { casting } from '../scene.js';
+import { dress } from '../world.js';
 import { rand, clamp } from '../utils.js';
 
 const V3 = THREE.Vector3, PI = Math.PI, A = new V3(), C = new V3();
@@ -26,7 +28,7 @@ export function yolBos(O, s, l) { const N = O.W.nav, h = O.W.path.at(s, l, {}), 
 export const nesne2 = (O, no, o = {}) => O.model('gorev2', { dilim: no, golge: false, ...o });
 /** aynı nesnenin çok kopyası tek ağda. yer: [[x, y, z, ry, rx, rz]] nesne ekseninde */
 export function dizi(O, no, yer, o = {}) {
-  const g = nesne2(O, no, o); for (const m of g.children) { const q = m.geometry, I = [...q.index.array], kul = [...new Set(I)], ye = new Map(kul.map((v, i) => [v, i])), K = {}, ix = [], M = new THREE.Matrix4(), n3 = new THREE.Matrix3(); for (const k of ['position', 'normal', 'uv']) K[k] = []; yer.forEach(([x, y, z, ry = 0, rx = 0, rz = 0], c) => { M.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z); n3.setFromMatrix4(M); for (const v of kul) { A.fromBufferAttribute(q.attributes.position, v).applyMatrix4(M); K.position.push(A.x, A.y, A.z); A.fromBufferAttribute(q.attributes.normal, v).applyMatrix3(n3); K.normal.push(A.x, A.y, A.z); K.uv.push(q.attributes.uv.getX(v), q.attributes.uv.getY(v)); } for (const v of I) ix.push(ye.get(v) + c * kul.length); });
+  const g = O.model(o.ad ?? 'gorev2', { dilim: no, golge: false, ...o }); for (const m of g.children) { const q = m.geometry, I = [...q.index.array], kul = [...new Set(I)], ye = new Map(kul.map((v, i) => [v, i])), K = {}, ix = [], M = new THREE.Matrix4(), n3 = new THREE.Matrix3(); for (const k of ['position', 'normal', 'uv']) K[k] = []; yer.forEach(([x, y, z, ry = 0, rx = 0, rz = 0], c) => { M.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z); n3.setFromMatrix4(M); for (const v of kul) { A.fromBufferAttribute(q.attributes.position, v).applyMatrix4(M); K.position.push(A.x, A.y, A.z); A.fromBufferAttribute(q.attributes.normal, v).applyMatrix3(n3); K.normal.push(A.x, A.y, A.z); K.uv.push(q.attributes.uv.getX(v), q.attributes.uv.getY(v)); } for (const v of I) ix.push(ye.get(v) + c * kul.length); });
     const b = new THREE.BufferGeometry(); for (const k in K) b.setAttribute(k, new THREE.Float32BufferAttribute(K[k], k == 'uv' ? 2 : 3)); b.setIndex(ix); b.computeBoundingSphere(); m.geometry = b; O.kendi.push(b); } return g;
 }
 /** alınınca kaybolan eşya. no: gorev2 dilimi; sandık üstünde durur */
@@ -69,3 +71,26 @@ export function golet(O, s0, l0, rs, rl, o = {}) {
   const g = new THREE.BufferGeometry(), at = new THREE.Float32BufferAttribute(P0, 3), N = new Float32Array(P0.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('position', at); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); const K = new Float32Array((n * k + 1) * 4).fill(1), U = new THREE.Float32BufferAttribute((n * k + 1) * 2, 2), dm = o.doku ? O.W.mat(o.doku) : null, dt = 1 / (dm?.userData.tile ?? 1); for (let i = 0; i <= n * k; i++) K[i * 4 + 3] = i > n * (k - 1) ? 0 : 1; g.setAttribute('color', new THREE.BufferAttribute(K, 4)); g.setAttribute('uv', U); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.renk ?? 0x0b0806, roughness: o.puruz ?? .07, metalness: 0, transparent: true, opacity: o.opak ?? .93, envMapIntensity: o.yansi ?? .5, side: THREE.DoubleSide, vertexColors: true, map: dm?.map ?? null, normalMap: dm?.normalMap ?? null, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.frustumCulled = false; m.visible = false; O.g.add(m); O.kendi.push(g, m.material);
   const G0 = { m, u: 0, git: u => { G0.u = u; m.visible = u > .01; for (let i = 0; i <= n * k; i++) { const j = i ? Math.floor((i - 1) / n) + 1 : 0, q = i ? (i - 1) % n : 0, r = j / k * u * f[q], t = q / n * PI * 2, s = s0 + Math.cos(t) * r * rs, l = l0 + Math.sin(t) * r * rl, w = O.W.path.at(s, l, A); U.setXY(i, w.x * dt, w.z * dt); at.setXYZ(i, w.x, O.W.h(s, l) + (o.y ?? .035), w.z); } U.needsUpdate = at.needsUpdate = true; }, ic: (x, z) => { const p = O.W.path.project(x, z, s0, {}), a = (p.s - s0) / rs, b = (p.l - l0) / rl; return a * a + b * b < u2(G0.u); } }; const u2 = u => u * u * .92; return G0;
 }
+
+/** gorev4 nesnesi: 0 Lewes bombası, 1 kollu manyeto, 2 mermer kitabe, 3 yağ kandili, 4 işaret tabancası, 5 yatık yakıt varili, 6 tuzak teli, 7 el yazması, 8 dinamit sandığı, 9 tel makası */
+export const nesne4 = (O, no, o = {}) => O.model('gorev4', { dilim: no, golge: false, ...o });
+/** yere konan gorev4 nesnesi, koy3 gibi */
+export function koy4(O, no, p, ry = 0, eng) { const g = nesne4(O, no, { golge: !!eng }); O.koy(g, p, ry); O.isikla(g); if (eng) { O.engel(p, eng[0], eng[1], ry, 0, eng[2]); O.kati(g.children[0]); } return g; }
+/** Paketteki modeli patlayınca dağılan parçalara böler. sec(x, y, z): üçgenin düştüğü parça; L: her parça { v: ilk hız, son: [rx, ry, rz] duruş açısı, tur: havadaki tam dönüş, bat }.
+    kare(t) yalnızca zamana bağlıdır; yanmış yüzey patlamayla açılır */
+export function parcala(O, ad, p, ry, sec, L, o = {}) {
+  const sag = O.model(ad, { yerel: 1, renk: o.renk }); O.koy(sag, p, ry, o.rx ?? 0, 0); O.isikla(sag); const y0 = p.y, P1 = L.map(() => ({ g: new THREE.Group(), m: [], b: new THREE.Box3(), N: [] }));
+  for (const m of sag.children) {
+    const I = m.geometry.index.array, V = m.geometry.attributes.position, T = L.map(() => []); for (let i = 0; i < I.length; i += 3) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { x += V.getX(I[i + k]) / 3; y += V.getY(I[i + k]) / 3; z += V.getZ(I[i + k]) / 3; } T[sec(x, y, z)].push(I[i], I[i + 1], I[i + 2]); }
+    const key = `sahne:${ad}:yanik`; let mt = O.W.mats.get(key); if (!mt) { mt = m.material.clone(); mt.color.multiplyScalar(.26); mt.roughness = 1; mt.metalness = Math.min(.25, mt.metalness); mt.envMapIntensity = .4; mt.side = THREE.DoubleSide; mt.userData = { ...m.material.userData }; dress(mt); O.W.mats.set(key, mt); }
+    T.forEach((ix, k) => { if (!ix.length) return; const g = new THREE.BufferGeometry(); for (const a in m.geometry.attributes) g.setAttribute(a, m.geometry.attributes[a]); g.setIndex(ix); const q = P1[k]; for (let i = 0; i < ix.length; i += 3) q.b.expandByPoint(A.fromBufferAttribute(V, ix[i])); for (let i = 0; i < ix.length; i += 33) q.N.push(new V3().fromBufferAttribute(V, ix[i])); g.boundingSphere = q.b.getBoundingSphere(new THREE.Sphere()); O.kendi.push(g); const h = new THREE.Mesh(g, mt); h.receiveShadow = true; casting(h); q.g.add(h); q.m.push(h); });
+  }
+  const E = new THREE.Euler(0, 0, 0, 'YXZ'); P1.forEach((q, k) => { const l = L[k]; q.c = q.b.getCenter(new V3()); for (const m of q.m) m.position.copy(q.c).negate(); q.g.visible = false; O.g.add(q.g); E.set(...l.son); let y = 1e9; for (const n of q.N) y = Math.min(y, C.copy(n).sub(q.c).applyEuler(E).y); q.y = -y - (l.bat ?? .06); const g = 9.8, h = q.c.y - q.y; q.tl = Math.max(.35, (l.v[1] + Math.sqrt(Math.max(.1, l.v[1] * l.v[1] + 2 * g * h))) / g); });
+  const cs = Math.cos(ry), sn = Math.sin(ry); let yer = null;
+  return { sag, P: P1, p, /** patladıktan t sn sonra; t < 0: sağlam */ kare(t) { const v = t >= 0; sag.visible = !v; P1.forEach((q, k) => { q.g.visible = v; if (!v) return; const l = L[k], u = Math.min(t, q.tl), w = Math.max(0, t - q.tl), kay = .22 * (1 - Math.exp(-3 * w)), x = q.c.x + l.v[0] * (u + kay), z = q.c.z + l.v[2] * (u + kay), f = u / q.tl, e = f * (2 - f), sek = Math.exp(-5 * w) * Math.sin(Math.min(1, w * 2.6) * PI) * .12, wx = p.x + x * cs + z * sn, wz = p.z - x * sn + z * cs; yer = O.W.ground(wx, wz); const yb = yer + q.y, yy = y0 + q.c.y + l.v[1] * u - 4.9 * u * u; O.koy(q.g, C.set(wx, w > 0 ? yb + sek * 2 : Math.max(yb, yy + (yer - y0) * f), wz), ry + l.son[1] * e, (l.son[0] + (l.tur?.[0] ?? 0) * PI * 2) * e + sek, (l.son[2] + (l.tur?.[1] ?? 0) * PI * 2) * e); }); },
+    /** durmuş parçalar kurşunu ve yolu keser */ son() { for (const q of P1) { for (const m of q.m) O.kati(m); if (q.y > .1) O.engelAg(q.g, .4, 1.8, .8); } } };
+}
+/** yerdeki yanan sıvı ya da kalıntı: noktaların çevresinde ayak basanı yakar */
+export function yakar(O, L, r = 1.4) { let t = 0; return dt => { if ((t -= dt) > 0 || O.S.icerde != !!O.B) return; const c = camera.position; for (const a of L) if (a.on && Math.hypot(a.p.x - c.x, a.p.z - c.z) < (a.yak ?? r) && Math.abs(P.y - 1.7 - a.p.y) < 1.4) { t = .5; hurt(9); msg('Alevlerden uzaklaş!', .9); return; } }; }
+/** yan yatmış ya da ayakta duran nesneyi bir ucundan devirme eğrisi: 0..1 */
+export const devril = (t, T) => { const u = clamp(t / T, 0, 1); return u < 1 ? u * u * u : 1 - .035 * Math.exp(-(t - T) * 4) * Math.abs(Math.sin((t - T) * 9)); };
