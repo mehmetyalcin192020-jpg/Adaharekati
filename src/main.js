@@ -12,7 +12,7 @@ import { wind } from './foliage.js';
 import { LEVELS, buildLevel, updateFronds, updateTiers, early, later } from './island.js';
 import { updateGun, land, loadGun } from './gun.js';
 import { RC, updateRecoil } from './recoil.js';
-import { sfx } from './audio.js';
+import { sfx, audio } from './audio.js';
 import { updateEffects, dustRing, jetFx, blood, groundBlood } from './effects.js';
 import { updateTubes, explode, blast } from './tubes.js';
 import { updateNade, throwNade } from './grenade.js';
@@ -63,8 +63,8 @@ function updatePlayer(dt) {
   if (!thrust && P.jetUsed && K.Space && P.vy < -3.6) { P.vy = Math.min(-3.6, P.vy + 40 * dt); thrust = .55; if ((glideT -= dt) < 0) { glideT = .22; sfx.glide(); } }
   if (thrust) jetFx(cam.x, P.y - 1.05, cam.z, P.yaw, thrust);
   const v = P.vy, was = P.air, foot = P.y - 1.7 + v * dt, snap = !was && v <= 0 && foot - floor < .3; // snap: çatıdan aşağı yürürken yere yapışık kal
-  if (foot <= floor || snap) {
-    P.y = foot < floor ? Math.min(floor, Math.max(foot, feet + 6 * dt)) + 1.7 : floor + 1.7;
+  if (foot <= floor || snap) { // 8 m/sn: en dik merdiven koşarak 7,3 ister; altında kalırsa ayak geride kalıp basamaktan düşer
+    P.y = foot < floor ? Math.min(floor, Math.max(foot, feet + 8 * dt)) + 1.7 : floor + 1.7;
     if (was && v < -1) { sfx.land(); land(-v); RC.punch.kick(Math.max(v, -12) * .05); if (v < -9) { dustRing(cam.x, cam.z, 16, 1.6); P.shake = Math.max(P.shake, .3); } }
     P.vy = 0; P.air = false; P.jetUsed = false; P.jet = 0;
   } else { P.y = foot + 1.7; P.air = true; }
@@ -131,4 +131,4 @@ menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.t
 suzgec(Math.min(16, renderer.capabilities.getMaxAnisotropy())); loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
   loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
-window.__game = { ready: () => ready, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home };
+window.__game = { ready: () => ready, audio, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home };

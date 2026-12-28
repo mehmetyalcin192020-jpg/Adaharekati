@@ -94,11 +94,11 @@ Her mekân altı bölgeden oluşur: üç dış alan (yaklaşık 240'ar metre) ve
 
 ### Olaylar ve görevler
 
-Hazır mekânlar: Saint-Nazaire, Omaha, Berlin, Arnhem. Bunlarda bölge, düşmanı bitirmekle değil görev zinciriyle açılır (`src/gorev.js`: `git`, `isle`, `bekle`, `savun`, `kac` adımları ve kayıt noktaları). Etkileşim tuşu E, dokunmatikte ekrandaki düğme. Büyük olaylar (`src/olay.js`) oyunu durdurmaz; yıkılan yapının enkazı yol ağına ve çarpışmaya işlenir.
+Hazır mekânlar: Saint-Nazaire, Omaha, Berlin, Arnhem, Kızıl Ekim, Anzio, Ardenler. Bunlarda bölge, düşmanı bitirmekle değil görev zinciriyle açılır (`src/gorev.js`: `git`, `isle`, `bekle`, `savun`, `kac` adımları ve kayıt noktaları). Etkileşim tuşu E, dokunmatikte ekrandaki düğme. Büyük olaylar (`src/olay.js`) oyunu durdurmaz; yıkılan yapının enkazı yol ağına ve çarpışmaya işlenir.
 
 Mekânın olayları `src/yer/<mekân>_olay.js` dosyasındadır; başındaki not neyin gerçek, neyin kurgu olduğunu söyler. Ortak araçlar `src/yer/ortak_olay.js` içinde. Yeni bir model ya da doku kullanan bölge `src/yer/kullanim.js` listesine eklenmelidir.
 
-Yıkım benzetimleri Blender'ın katı cisim çözücüsüyle yapılır (`blender/yikimlib.py`; `evyik.py`, `siginakyik.py`, `tavanyik.py`, `vincev.py`), `yikimduzelt.py` ve `yikimyatir.py` kaçak parçaları düzeltir, `tekpaket.py` dosyayı küçültür.
+Yıkım benzetimleri Blender'ın katı cisim çözücüsüyle yapılır (`blender/yikimlib.py`; `evyik.py`, `siginakyik.py`, `tavanyik.py`, `vincev.py`, `bacayik.py`, `salonyik.py`, `ciftyik.py`, `kuleyik.py`), `yikimduzelt.py` ve `yikimyatir.py` kaçak parçaları düzeltir, `tekpaket.py` dosyayı küçültür.
 
 - Kapı, o bölgenin düşmanları temizlenince açılır. İçeri girince arkadaki kapı kapanır, geride kalan bölgenin modelleri, dokuları, düşmanları ve çarpışmaları bellekten silinir; ortak kullanılanlar kalır (`src/bolge.js`, `src/story.js`).
 - Sonraki dış alan oyuncu binanın içindeyken, kare başına küçük parçalarla kurulur ve çıkış kapısı görünmezken yerine konur. Kapı ancak o alan hazır olunca açılır.

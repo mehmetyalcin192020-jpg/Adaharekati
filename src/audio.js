@@ -150,11 +150,13 @@ export const sfx = def({
   /** gemi motoru: kısa vuruşlu uğultu, sürerken yinelenir */
   makine(pos, v = 1) { const g = at(pos, 2.4 * v, .3); for (let i = 0; i < 3; i++) osc(g, { f0: 46, f1: 38, dur: .3, vol: .5, type: 'triangle', delay: i * .28 }); hiss(g, { dur: .95, f0: 260, f1: 180, vol: .5, attack: .2 }); },
   duduk(pos) { const g = at(pos, 3, .7); for (const f of [233, 294, 349]) osc(g, { f0: f, f1: f * .985, dur: 1.7, vol: .12, type: 'sawtooth' }); hiss(g, { dur: 1.7, type: 'bandpass', f0: 1200, f1: 1000, q: .8, vol: .1, attack: .1 }); },
+  /** kilise çanı */
+  can(pos, v = 1) { const g = at(pos, 3 * v, .7); for (const [f, d, a] of [[196, 3.4, .5], [392, 2.6, .34], [470, 2, .26], [588, 1.5, .2], [784, 1.1, .16], [1180, .6, .1]]) osc(g, { f0: f, f1: f * .997, dur: d, vol: a }); click(g, 1900, .5); },
   mors() { const g = at(null, .35, .05); [1, 1, 3, 1, 3, 3, 1].reduce((t, n) => { osc(g, { f0: 720, dur: n * .07, vol: .3, type: 'square', delay: t }); return t + n * .07 + .07; }, 0); },
   pin() { const g = at(null, 1, .05); click(g, 4200, .4); osc(g, { f0: 3100, f1: 2700, dur: .12, vol: .07, delay: .03 }); },
   toss() { hiss(at(null, .7, 0), { dur: .22, type: 'bandpass', f0: 500, f1: 1500, q: .9, vol: .6, attack: .06 }); click(at(null, .6, .05), 2600, .3, .05); },
   /** seken bomba @param v darbe 0..1 */
-  nade(pos, v) { const g = at(pos, 1.3 * v, .1); osc(g, { f0: rand(300, 380), f1: 190, dur: .07, vol: .5, type: 'triangle' }); osc(g, { f0: rand(1500, 1900), dur: .09, vol: .12 }); hiss(g, { dur: .06, f0: 1600, f1: 300, vol: .5 }); },
+  nade(pos, v = 1) { const g = at(pos, 1.3 * v, .1); osc(g, { f0: rand(300, 380), f1: 190, dur: .07, vol: .5, type: 'triangle' }); osc(g, { f0: rand(1500, 1900), dur: .09, vol: .12 }); hiss(g, { dur: .06, f0: 1600, f1: 300, vol: .5 }); },
   jump() { hiss(at(null, .3, 0), { dur: .12, type: 'bandpass', f0: 500, f1: 1100, q: .8, vol: .5, attack: .03 }); },
   land() { const g = at(null, .7, 0); hiss(g, { dur: .13, f0: 900, f1: 150, vol: .5 }); osc(g, { f0: 110, f1: 45, dur: .12, vol: .5 }); },
   hurt() { const g = at(null, 1, 0); osc(g, { f0: 165, f1: 52, dur: .2, vol: .6 }); hiss(g, { dur: .1, f0: 1300, f1: 200, vol: .45 }); },

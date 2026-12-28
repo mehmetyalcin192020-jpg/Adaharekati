@@ -1,6 +1,6 @@
 # Yıkılan yapılar için ortak takım: duvarlar düzensiz parçalara bölünür, Blender'ın katı cisim benzetimi (Bullet) çöküşü hesaplar,
 # kare kare konum/dönme ilk düğümün extras alanına yazılır (oyunda src/olay.js Sahne.yikim oynatır; her parça bir kemik)
-# Oyun eksenleri: x sağ, y yukarı, z öne (yola). Kullananlar: evyik.py (Arnhem), siginakyik.py (Omaha), tavanyik.py (Berlin)
+# Oyun eksenleri: x sağ, y yukarı, z öne (yola). Kullananlar: evyik.py (Arnhem), siginakyik.py (Omaha), tavanyik.py (Berlin), salonyik.py ve bacayik.py (Kızıl Ekim), ciftyik.py (Anzio), kuleyik.py (Ardenler)
 import bpy, bmesh, sys, math, base64, os, random
 import numpy as np
 from mathutils import Vector, Matrix, noise
@@ -54,6 +54,7 @@ def ag(p, sade):
         if d: q = np.array(d @ Vector(q))
         q = q + m
         if p.get('kes'): q[1] = max(p['a'][1] + .02, p['kes'](q))
+        if p.get('sek'): q = np.array(p['sek'](q), float)
         if not sade and p['dal']: q = q + p['dal'](q)
         v.co = B(q)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('k'); bm.to_mesh(me); bm.free(); return me
@@ -67,17 +68,28 @@ def alan(tip, yer, guc, bas, son, yon=None, **k):
     for f, g in ((max(0, bas - 1), 0), (bas, guc), (son, guc), (son + 1, 0)): e.field.strength = g; e.field.keyframe_insert('strength', frame=f)
     for fc in getattr(e.animation_data.action, 'fcurves', []) or []: [setattr(q, 'interpolation', 'CONSTANT') for q in fc.keyframe_points]
     return e
+def devrilme(h, a0=.012, w0=.06, k=1.0, uc=1.2):
+    """tabanından devrilen h yüksekliğindeki dik cismin kare kare açısı"""
+    a, w, l = 0., w0, []; dt = 1 / 300
+    for f in range(400):
+        l.append(min(a, uc))
+        for _ in range(10): w += 1.5 * 9.81 / h * k * math.sin(a + a0) * dt; a += w * dt
+    return lambda f: l[min(f, 399)]
 def kos(ad, kare=150, surt=.8, dur_esik=.03, baglar=None):
     O = []
     def ekle(me, p, i):
         o = bpy.data.objects.new(f'p{i}', me); s.collection.objects.link(o); bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
         if p['don']:  # kutu çarpışması kendi eksenlerinde: dönüklük nesneye alınır
             d = Matrix.Rotation(p['don'][1], 3, p['don'][0]); M = Matrix([C.T[i] for i in range(3)]) @ d @ Matrix([C[i] for i in range(3)]); o.data.transform(M.inverted().to_4x4()); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = M.to_quaternion()
-        bpy.ops.rigidbody.object_add(); r = o.rigid_body; r.type = 'ACTIVE'; r.mass = max(20, float(np.prod(p['b'] - p['a'])) * AGIR[p['mat']]); r.collision_shape = 'CONVEX_HULL' if p.get('kes') else 'BOX'; r.friction = surt; r.restitution = .02; r.collision_margin = .004; r.linear_damping = .06; r.angular_damping = .12
+        bpy.ops.rigidbody.object_add(); r = o.rigid_body; r.type = 'ACTIVE'; r.mass = max(20, float(np.prod(p['b'] - p['a'])) * AGIR[p['mat']]); r.collision_shape = 'CONVEX_HULL' if p.get('kes') or p.get('sek') else 'BOX'; r.friction = surt; r.restitution = .02; r.collision_margin = .004; r.linear_damping = .06; r.angular_damping = .12
         if p.get('hiz') is not None:  # patlamanın verdiği ilk hız (m/s) ve dönme (rad/s): birkaç karede elle taşınır, sonra bırakılır
             f0 = p.get('gec', 1); r.kinematic = True; r.keyframe_insert('kinematic', frame=0); r.keyframe_insert('kinematic', frame=f0 + 3); r.kinematic = False; r.keyframe_insert('kinematic', frame=f0 + 4); h = B(p['hiz']) / 30; q0 = o.rotation_quaternion.copy() if p['don'] else None; l0 = o.location.copy(); o.rotation_mode = 'QUATERNION'; w = B(p.get('don_hiz', (0, 0, 0))) / 30; from mathutils import Quaternion
             for f in (0, f0, f0 + 1, f0 + 2, f0 + 3): e = max(0, f - f0); o.location = l0 + h * e; o.rotation_quaternion = (Quaternion(w.normalized(), w.length * e) if w.length else Quaternion()) @ (q0 or Quaternion()); o.keyframe_insert('location', frame=f); o.keyframe_insert('rotation_quaternion', frame=f)
             o.location = l0
+        elif p.get('devir'):  # yapı önce tek parça olarak bir kenarından döner (açı kare kare), sonra parçalar serbest kalır
+            m, ek, aci, f1 = p['devir']; f1 = p.get('birak', f1); from mathutils import Quaternion; m, ek = B(m), B(ek); r.kinematic = True; r.keyframe_insert('kinematic', frame=0); r.keyframe_insert('kinematic', frame=f1); r.kinematic = False; r.keyframe_insert('kinematic', frame=f1 + 1); q0 = o.rotation_quaternion.copy() if p['don'] else Quaternion(); l0 = o.location.copy(); o.rotation_mode = 'QUATERNION'
+            for f in range(0, f1 + 1): d = Quaternion(ek, aci(f)); o.location = m + d @ (l0 - m); o.rotation_quaternion = d @ q0; o.keyframe_insert('location', frame=f); o.keyframe_insert('rotation_quaternion', frame=f)
+            o.location = l0; o.rotation_quaternion = q0
         elif p['tut']:
             r.kinematic = True; r.keyframe_insert('kinematic', frame=0)
             if p['tut'] > 0: r.keyframe_insert('kinematic', frame=p['tut']); r.kinematic = False; r.keyframe_insert('kinematic', frame=p['tut'] + 1)
@@ -102,7 +114,11 @@ def kos(ad, kare=150, surt=.8, dur_esik=.03, baglar=None):
         for k, (u, v) in enumerate(((2, 1), (0, 2), (0, 1))): m = a == k; uv[m, :, 0] = w0[m][:, :, u]; uv[m, :, 1] = w0[m][:, :, v]
         c = np.tile(np.array(p['renk'], float) * R(.94, 1.04), (len(t), 1))
         if p['ic'] is not None: c[a != p['ic']] *= .74  # kırık yüz
-        gr.setdefault(p['mat'], []).append((w0.reshape(-1, 3), np.repeat(nn[:, None], 3, 1).reshape(-1, 3), uv.reshape(-1, 2), np.full(len(t) * 3, i), np.repeat(c, 3, 0))); q = (V - poz[0, i]) @ (don[-1, i] @ d0[i].T).T + poz[-1, i]; kutu.append([round(float(v), 2) for v in (*q.min(0), *q.max(0))])
+        gr.setdefault(p['mat'], []).append((w0.reshape(-1, 3), np.repeat(nn[:, None], 3, 1).reshape(-1, 3), uv.reshape(-1, 2), np.full(len(t) * 3, i), np.repeat(c, 3, 0))); q = (V - poz[0, i]) @ (don[-1, i] @ d0[i].T).T + poz[-1, i]
+        if np.ptp(q[:, 1]) > .8 and (g_ := p['b'] - p['a']).max() > 3.2:  # eğik duran uzun parça: tek büyük kutu yerine boyunca küçük kutular
+            e = int(g_.argmax()); m = int(np.ceil(g_[e] / 1.1)); D0 = np.array(Matrix.Rotation(p['don'][1], 3, p['don'][0])) if p['don'] else np.eye(3); o0 = (p['a'] + p['b']) / 2
+            for x in range(m): lo_, hi_ = p['a'].copy(), p['b'].copy(); lo_[e], hi_[e] = p['a'][e] + g_[e] * x / m, p['a'][e] + g_[e] * (x + 1) / m; K = np.array([c for c in np.ndindex(2, 2, 2)]) * (hi_ - lo_) + lo_ - o0; K = K @ (don[-1, i] @ d0[i].T @ D0).T + poz[-1, i]; kutu.append([round(float(v), 2) for v in (*K.min(0), *K.max(0))])
+        else: kutu.append([round(float(v), 2) for v in (*q.min(0), *q.max(0))])
     for sm, l in gr.items():
         P, Nn, U, J, C3 = [np.concatenate(x) for x in zip(*l)]; f, tr = gltf.weld(P, Nn, U, J[:, None].astype(float)); j = np.zeros((len(f), 4)); j[:, 0] = J[f]; w = np.zeros((len(f), 4)); w[:, 0] = 255; g.node('v_' + sm, [g.prim(P[f], Nn[f], U[f], tr, g.mat(sm), J=j, W=w, C=np.c_[C3[f], np.ones(len(f))])])
     b64 = lambda a: base64.b64encode(a.tobytes()).decode(); g.j['nodes'][0]['extras'] = dict(n=n, kare=len(F), adim=2 / 30, lo=lo.tolist(), hi=hi.tolist(), p=b64(p16), q=b64(q16), kutu=kutu, agir=[int(o.rigid_body.mass > 90) for o in O]); g.save(ad)

@@ -21,7 +21,7 @@ export class Sahne {
   /** @param S hikâye  @param W dış alan  @param B bina (verilirse yerel eksenler binanınki)  @param kur (O) => { olay, adim, ... } */
   constructor(S, W, B, kur) { this.S = S; this.W = W; this.B = B; this.tanim = kur; this.ana = B ?? W; this.kur(); }
   kur() {
-    this.g = new THREE.Group(); this.sol = []; this.col = []; this.ates_ = []; this.akan = []; this.sinir = null; this.sular = []; this.t = 0; this.kendi = []; this.lambalar = [];
+    this.g = new THREE.Group(); this.sol = []; this.col = []; this.ates_ = []; this.akan = []; this.sinir = null; this.sular = []; this.t = 0; this.kendi = []; this.lambalar = []; this.agEk = null;
     this.hale = halo(Array.from({ length: HALE }, () => ({ x: 0, y: -999, z: 0, hue: new THREE.Color(0), glow: 0 }))); this.hale.userData.ek = true; this.g.add(this.hale); Object.assign(this, { olay: {}, adim: [] }, this.tanim(this)); this.g.updateMatrixWorld(true); this.ana.group.add(this.g); this.basladi = false; this.S.kirli = true; if (this.agda) this.yolAgi(); /* sahnenin duran engelleri de yol ağında */ shadowDirty();
   }
   /** ilk hâline döner */
@@ -91,7 +91,7 @@ export class Sahne {
   sars(p, k = 1) { P.shake = Math.max(P.shake, Math.min(1.5, k * 60 / (p.distanceTo(camera.position) + 40))); }
   /** dış alanın yol ağını yeni engellerle yeniden kurar (kareye bölünmüş) */
 yolAgi() {
-    if (this.B) return; const W = this.W, ek = this.col.map(c => { let hs = 0, e = 1e9; for (let s = 0; s <= W.len; s += 6) { const q = W.path.at(s, 0, D1), r = (q.x - c.x) ** 2 + (q.z - c.z) ** 2; if (r < e) { e = r; hs = s; } } const p = W.path.project(c.x, c.z, hs, {}); return { ...c, s: p.s, tall: c.y1 - W.h(p.s, p.l) }; }), n = new YolNav({ __proto__: W, col: [...W.col, ...ek] }, this.S);
+    if (this.B) return; const W = this.W, ek = [...this.col, ...(this.agEk ?? [])].map(c => { let hs = 0, e = 1e9; for (let s = 0; s <= W.len; s += 6) { const q = W.path.at(s, 0, D1), r = (q.x - c.x) ** 2 + (q.z - c.z) ** 2; if (r < e) { e = r; hs = s; } } const p = W.path.project(c.x, c.z, hs, {}); return { ...c, s: p.s, tall: c.y1 - W.h(p.s, p.l) }; }), n = new YolNav({ __proto__: W, col: [...W.col, ...ek] }, this.S);
     this.S.sirala(function* () { yield* n.kur(); for (const k of ['free', 'top', 'dk', 'yy', 'ok', 'que', 'cov', 'rm', 'dist', 'fc', 'sayi']) W.nav[k] = n[k]; }());
   }
 
@@ -102,6 +102,8 @@ yolAgi() {
     src.traverse(o => { if (!o.isMesh) return; const mn = o.name.split('_')[1], mat = this.W.mat(mn, tint[mn] ? { tint: tint[mn] } : {}), t = 1 / (mat.userData.tile ?? 1), geo = klon(o.geometry), U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * t, U.getY(i) * t); const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = 'detached'; m.bind(sk, new M4()); m.bindMatrixInverse.identity(); m.frustumCulled = false; m.receiveShadow = true; casting(m); g.add(m); this.kendi.push(geo); });
     this.koy(g, yer, ry); this.g.add(g); this.isikla(g); const T0 = Array.from({ length: n }, (_, i) => this.poz(u, p, q, k, i, 0, new M4()).invert()), son = (u.kare - 1) * u.adim; for (let i = 0; i < n; i++) Ma.identity().toArray(sk.boneMatrices, i * 16); sk.boneTexture.needsUpdate = true;
     return { g, sure: son, kutu: u.kutu, agir: u.agir, oyna: t => { const f = Math.min(u.kare - 1.001, Math.max(0, t / u.adim)), a = f | 0, w = f - a; for (let i = 0; i < n; i++) { this.poz(u, p, q, k, i, a, Ma, w).multiply(T0[i]).toArray(sk.boneMatrices, i * 16); } sk.boneTexture.needsUpdate = true; },
+      /** yıkım başlamadan önce ilk n parçayı yapının ekseninde kaydırır (rayda yürüyen vinç) */
+      it: (n, x, y, z) => { Ma.identity().setPosition(x, y, z); for (let i = 0; i < n; i++) Ma.toArray(sk.boneMatrices, i * 16); sk.boneTexture.needsUpdate = true; },
       /** t anında i. parçanın dünyadaki yeri */
       yeri: (i, t, o) => { const a = Math.min(u.kare - 1, t / u.adim | 0) * n + i; return o.set(u.lo[0] + p[a * 3] * k[0], u.lo[1] + p[a * 3 + 1] * k[1], u.lo[2] + p[a * 3 + 2] * k[2]).applyMatrix4(g.matrixWorld); } };
   }
