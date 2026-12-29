@@ -9,6 +9,7 @@ import { look, view } from './gorus.js';
 import { tak, cikar } from './lod.js';
 import { ORDER } from './uzakmal.js';
 import { initTextures } from './doku.js';
+import { createYansima, SIS, UFAK } from './yansima.js';
 
 /* ---------- çizici ve kalite ---------- */
 export { LOW };
@@ -18,9 +19,9 @@ initTextures(renderer); renderer.info.autoReset = false; renderer.debug.checkSha
 document.body.prepend(renderer.domElement);
 export const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false; // render() bir kez günceller
 export const camera = new THREE.PerspectiveCamera(75, 1, .04, 900);
-camera.rotation.order = 'YXZ'; scene.add(camera);
+camera.rotation.order = 'YXZ'; scene.add(camera); camera.layers.enable(UFAK); if (LOW) camera.layers.enable(SIS);
 
-const post = createPost(renderer, scene, camera, LOW), grade = post.grade;
+export const post = createPost(renderer, scene, camera, LOW), grade = post.grade;
 let ratio = Math.min(devicePixelRatio, LOW ? 1.25 : 1.5), scale = 1;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio * scale); renderer.setSize(w, h); post.resize(w, h, ratio * scale); view.h = renderer.domElement.height * (LOW ? .6 : 1.5); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -34,10 +35,30 @@ export function adapt(ms) {
   else if (S.rays) S.rays = false; else if (S.ao) S.ao = false;
   else if (scale > .6) { scale = Math.max(.6, scale * .86); resize(); } else if (avg > 30) S.bloom = false;
 }
+/** duman, kıvılcım: sahnenin derinliği bilinince ayrı çizilir */
+export const sisler = p => { p.layers.set(SIS); if (!LOW) post.sis = p; }; export const derin = post.derin, derinP = post.proj;
+/** hareket bulanıklığı açık mı */
+export const bulanik = v => { if (v != null) post.S.bulanik = v && !LOW; return post.S.bulanik; };
+/* ayna düzlemi: birikinti varsa durduğu zemin (deniz ondan alçaktadır, aynı resmi okur), yoksa ve su görünüyorsa suyun yüzeyi */
+export const ayna = { su: false, h: 0, k: 0 }; let yans = null, yh = 0, eskiT = 0;
+/** @param gizle yansımaya girmeyen nesneler */
+export function yansimaKur(gizle) { if (LOW) return; yans = createYansima(renderer, scene, camera, [dome, ...gizle]); ayna.yans = yans; post.yansi = (W, H) => yans.resize(W, H); resize(); }
+/* en yakın lambalar: hacimsel ışık */
+const adaylar = []; let lambaK = 0;
+function lambalar() {
+  const V = post.vol, S = G.story, c = camera.position; if (--lambaK < 0) { lambaK = 12; adaylar.length = 0; if (S) for (const Y of [S.W, S.B]) for (const q of Y?.lamps ?? []) { const d = Math.hypot(q.x - c.x, (q.y - c.y) * 1.6, q.z - c.z); if (d < 30) { q.vd = d; adaylar.push(q); } } adaylar.sort((a, b) => a.vd - b.vd); }
+  for (let i = 0; i < 6; i++) { const q = adaylar[i], p = V.lp.value[i]; if (!q) { p.w = 0; continue; } VT.set(q.x, q.y, q.z).applyMatrix4(camera.matrixWorldInverse); const d = VT.length(), son = adaylar[6]?.vd ?? 30, k = THREE.MathUtils.clamp((Math.min(30, son) - d) / 5, 0, 1); p.set(VT.x, VT.y, VT.z, k > 0 ? 3.4 : 0); V.lc.value[i].set(q.c.r, q.c.g, q.c.b).multiplyScalar(k * .0042 * V.yog.value); }
+}
+const VT = new THREE.Vector3();
 /** @param hurt düşük can solgunluğu 0..1  @param hit yeni yenen darbenin sarsıntısı 0..1 */
 export function render(time, hurt, hit = 0) {
   grade.time.value = time; grade.hurt.value = hurt; grade.hit.value = hit; cloud.x = time * .011; cloud.y = time * .006;
-  scene.updateMatrixWorld(); shadow.movers(); renderer.info.reset(); tak(camera, view.h / 2 / Math.tan(camera.fov * Math.PI / 360) * camera.zoom); try { post.render(sunDir); } finally { cikar(); } info.tri = renderer.info.render.triangles; info.calls = renderer.info.render.calls;
+  scene.updateMatrixWorld(); shadow.movers(); renderer.info.reset(); tak(camera, view.h / 2 / Math.tan(camera.fov * Math.PI / 360) * camera.zoom); const dt = Math.max(0, time - eskiT); eskiT = time;
+  try {
+    let ilk = false; if (yans) { ayna.bak?.(renderer); const S = G.story, bir = S && !S.icerde && S.L.ground?.puddle > 0, h = bir ? S.W.ground(camera.position.x, camera.position.z) + .02 : ayna.su ? ayna.h : null; if (h != null) yh = h; ayna.k = h == null ? Math.max(0, ayna.k - dt * 4) : Math.min(1, ayna.k + dt * 4); ilk = yans.ciz(yh, ayna.k); }
+    if (!LOW) { const V = post.vol; V.yog.value = (S2 => S2?.icerde ? 2.4 : 1)(G.story); V.time.value = time; V.sh.value = shadow.live.texture; V.sm.value.copy(sun.shadow.matrix); lambalar(); }
+    shadow.atla(ilk); post.render(sunDir, dt);
+  } finally { shadow.atla(false); cikar(); } info.tri = renderer.info.render.triangles; info.calls = renderer.info.render.calls;
 }
 
 /* ---------- bulut gölgeleri: bütün ışık alan malzemelerin güneş ışığını yavaşça dolaşan lekelerle kısar ---------- */
@@ -102,5 +123,5 @@ export function setMood(i, L) {
   /* çevre haritasında güneş diski yok: onu yönlü ışık veriyor */
   arkaTut(); const d = skyU.disc.value; skyU.disc.value = 0; skyU.gain.value = L.skyGain * L.env; envGround.material.color.set(L.sand).multiplyScalar(L.bounce); envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 200); skyU.disc.value = d; skyU.gain.value = L.skyGain;
   scene.environment = envRT.texture; shadow.touch();
-  cloud.z = L.cloud; const g = grade; g.exposure.value = L.exp; g.lift.value.set(...L.lift); g.gain.value.set(...L.gain); g.sat.value = L.sat; g.con.value = L.con; g.vig.value = L.vig; post.bloom.strength = L.bloom; post.rayC.set(L.sun).multiplyScalar(L.rays);
+  cloud.z = L.cloud; const g = grade; g.exposure.value = L.exp; g.lift.value.set(...L.lift); g.gain.value.set(...L.gain); g.sat.value = L.sat; g.con.value = L.con; g.vig.value = L.vig; post.bloom.strength = L.bloom; post.rayC.set(L.sun).multiplyScalar(L.rays); post.volC.set(L.sun); post.vol.gun.value = still ? 0 : L.int * .0075 * Math.min(1, 170 / L.fog[1]); ayna.su = false; ayna.k = 0; lambaK = 0;
 }

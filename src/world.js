@@ -12,6 +12,8 @@ import { hazirBvh } from './bvh.js';
 import { tex, models } from './assets.js';
 import { MAXTEX, clamp } from './utils.js';
 import { foliageKit } from './foliage.js';
+import { YANSI, yansU, UFAK, PARLA, aynaKopya } from './yansima.js';
+import { sacilma } from './ten.js';
 
 export const lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -122,12 +124,13 @@ export function dress(mat, inst = false, ic = false, lm = null) {
 const UC = { kum: [.056, .892], cim: [.058, .831], camur: [.007, .558], cakilz: [.063, .982], asfalt: [.03, .479], parke: [.004, .578], kizil: [.107, .216], beton: [.087, .332], orman: [.009, 1], kar: [.122, .745] };
 /* zemin: yol (a), yanlar (b) ve dik yüzler (c) için üç doku; su birikintileri */
 function groundMat(L) {
+  const ayna = !LOW && (g => g.puddle > 0 || L.water)(L.ground), kar = !LOW && L.snow > 0;
   const g = L.ground, T = n => [tex[`${n}_renk`] ?? tex[`z_${n}_renk`], tex[`${n}_normal`] ?? tex[`z_${n}_normal`]], [a, an] = T(g.a), [b, bn] = T(g.b), [c, cn] = T(g.c), C = v => new THREE.Color(v);
   const u = { ta: { value: a }, na: { value: an }, tb: { value: b }, nb: { value: bn }, tc: { value: c }, nc: { value: cn }, ca: { value: gained(C(g.ca ?? 0xffffff).multiplyScalar(g.ga ?? 1), g.a) }, cb: { value: gained(C(g.cb ?? 0xffffff).multiplyScalar(g.gb ?? 1), g.b) }, cc: { value: gained(C(g.cc ?? 0xffffff).multiplyScalar(g.gc ?? 1), g.c) }, sz: { value: new THREE.Vector3(1 / (g.sa ?? 3), 1 / (g.sb ?? 3), 1 / (g.sc ?? 6)) }, pud: { value: g.puddle ?? 0 }, gl: { value: new THREE.Vector2(g.ra ?? .95, g.rb ?? .97) }, uA: { value: new THREE.Vector2(...UC[g.a] ?? [0, 1]).multiplyScalar(C(g.ca ?? 0xffffff).g * (g.ga ?? 1)) }, uB: { value: new THREE.Vector2(...UC[g.b] ?? [0, 1]).multiplyScalar(C(g.cb ?? 0xffffff).g * (g.gb ?? 1)) }, wetY: { value: L.water ? -.55 : -1e3 }, band: { value: g.band ?? 0 }, ayT: { value: tex.ayrinti }, ykk: { value: new THREE.Vector2(...[g.a, g.b].map(n => /^(parke|tugla|bduvar)$/.test(n) ? 0 : 1)) } }; // ykk: taş ve derz deseni küçülüp kendi üstüne basılmasın
   const m = new THREE.MeshStandardMaterial({ map: a, normalMap: an, roughness: 1, vertexColors: true }), lamp = lampy; // map/normalMap: yalnızca three'nin doku kodunu açmak için
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, U); s.vertexShader = `attribute float aB;varying float vB;varying vec3 vWp;varying vec3 vWn;${lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=aB;vWp=position;vWn=normal;${lamp ? 'vL=aL;vD=aD;' : ''}`);
-    s.fragmentShader = `uniform sampler2D ta,na,tb,nb,tc,nc${LOW ? '' : ',ayT;uniform vec2 ykk'};uniform vec3 ca,cb,cc,sz;uniform vec2 gl,uA,uB;uniform float pud,wetY,snow,band;varying float vB;varying vec3 vWp,vWn;${lamp ? 'varying vec3 vL,vD;' : ''}float kB,kC,kW;${LOW ? '' : 'vec3 ayN=vec3(0.);'}${N3}\n` + s.fragmentShader
+    Object.assign(s.uniforms, u, U, ayna ? yansU : {}); s.vertexShader = `attribute float aB;varying float vB;varying vec3 vWp;varying vec3 vWn;${lamp ? 'attribute vec3 aL,aD;varying vec3 vL,vD;' : ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=aB;vWp=position;vWn=normal;${lamp ? 'vL=aL;vD=aD;' : ''}`);
+    s.fragmentShader = `uniform sampler2D ta,na,tb,nb,tc,nc${LOW ? '' : ',ayT;uniform vec2 ykk'};uniform vec3 ca,cb,cc,sz;uniform vec2 gl,uA,uB;uniform float pud,wetY,snow,band;varying float vB;varying vec3 vWp,vWn;${lamp ? 'varying vec3 vL,vD;' : ''}float kB,kC,kW;${ayna ? YANSI : ''}${LOW ? '' : 'vec3 ayN=vec3(0.);'}${N3}\n` + s.fragmentShader
       /* Karışımda payı sıfır olan dokular okunmaz: düz yerde yamaç dokusu (kC), yolun ortasında kenar dokusu (kB). Paylar sınırda sıfıra indiği için geçiş aynıdır.
          uA, uB: iki dokunun yeşil kanalının en küçük ve en büyük değeri; ikinci örnek okunmadan payın 0 ya da 1 kalacağı bunlarla bilinir */
       .replace('#include <map_fragment>', `vec2 p=vWp.xz;float dd=length(vViewPosition),fr=smoothstep(8.,45.,dd);vec3 wn0=normalize(vWn);float n1=nV(p*.21),n2=nV(p*.9+3.);
@@ -148,7 +151,13 @@ function groundMat(L) {
        vec3 wn=wn0;vec3 tx=mix(vec3(1.,0.,0.),vec3(0.,0.,1.),smoothstep(.35,.65,hx));wn=normalize(wn+mix(vec3(t.x,0.,-t.y)*.9,tx*cn.x*1.1+vec3(0.,cn.y*1.1,0.),kC));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
        ${lamp ? '{vec3 D=vD/max(length(vD),1e-3);vec3 wn=(vec4(normal,0.)*viewMatrix).xyz;reflectedLight.directDiffuse+=vL*(max(dot(wn,D),0.)*.85+.15)*material.diffuseColor*RECIPROCAL_PI;vec3 V=normalize(cameraPosition-vWp);reflectedLight.directSpecular+=vL*pow(max(dot(wn,normalize(V+D)),0.),mix(120.,8.,roughnessFactor))*(1.-roughnessFactor)*.6;}' : ''}`);
-  }; m.customProgramCacheKey = () => 'zemin' + +lamp; m.userData.u = u; return m;
+    if (ayna) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+       if(kW>.03){vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz),Rw=reflect(normalize(vWp-cameraPosition),normalize(vec3(nw.x*.5,nw.y,nw.z*.5)));Rw.y=abs(Rw.y)+.004;vec4 y=yansi(vWp,normalize(Rw),1.2,.35+(1.-smoothstep(.03,.8,kW))*3.)*smoothstep(.03,.4,kW);radiance=radiance*(1.-y.a)+y.rgb;}`); // birikintide çevredeki duvarlar, ağaçlar ve askerler
+    if (kar) { /* kar: ışık tanelerin içinde dağılır; güneşe dönük kristaller tek tek parlar */
+      sacilma(s, '.30,.36,.46', '.05,.07,.10', 'vec3 gp=vWp*170.,gc=floor(gp);float gd=length(vViewPosition);if(gd<9.){vec3 gh=fract(sin(vec3(dot(gc,vec3(127.1,311.7,74.7)),dot(gc,vec3(269.5,183.3,246.1)),dot(gc,vec3(113.5,271.9,124.6))))*43758.5453);vec3 gn=normalize(gh-.5+N*.6),gH=normalize(L.direction+V);float gs=smoothstep(.985,.999,dot(gn,gH))*smoothstep(.5,.2,length(fract(gp)-.5));r.directSpecular+=L.color*(gs*sacM*2.2*clamp(nl,0.,1.)*(1.-smoothstep(4.,9.,gd)));}');
+      s.fragmentShader = s.fragmentShader.replace('float roughnessFactor=', 'sacM=(1.-kW)*smoothstep(.22,.5,dot(diffuseColor.rgb,vec3(.333)));float roughnessFactor=');
+    }
+  }; m.customProgramCacheKey = () => 'zemin' + +lamp + (ayna ? 'y' : '') + (kar ? 'k' : ''); m.userData.u = u; return m;
 }
 
 /* ---------- gerilmiş dokular ---------- */
@@ -392,10 +401,10 @@ export class World {
         if (H) { const q = H[lv].g[pi], w = new THREE.BufferGeometry(); w.attributes = geo.attributes; w.index = q == geo ? geo.index : new THREE.BufferAttribute(q.index.array, 1); w.boundingSphere = geo.boundingSphere; geo = w; } else
         if (f && f < 1 && geo.index.count > 180) { geo = simple(geo, f); const i = k.steps.indexOf(f); if (geo.userData.thin) leaf = true; else miss[i] = Math.max(miss[i], geo.userData.err); }
         if (many && (mat.alphaTest > 0 || mat.alphaToCoverage)) { k.fade = true; faded(mat); }
-        const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.attributes[n] = geo.attributes[n]; g.boundingSphere = geo.boundingSphere; const sway = geo.attributes.aSway, m = new THREE.InstancedMesh(g, sway ? lv ? lite(mat) : near(mat) : mat, 0); if (sway) m.renderOrder = ORDER.leaf(lv); m.instanceMatrix = M4s; m.instanceColor = Cs; m.frustumCulled = false; m.receiveShadow = !k.plain; m.count = 0; m.visible = false;
+        const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.attributes[n] = geo.attributes[n]; g.boundingSphere = geo.boundingSphere; const sway = geo.attributes.aSway, m = new THREE.InstancedMesh(g, sway ? lv ? lite(mat) : near(mat) : mat, 0); if (sway) { m.renderOrder = ORDER.leaf(lv); if (!k.cast) m.layers.set(UFAK); } m.instanceMatrix = M4s; m.instanceColor = Cs; m.frustumCulled = false; m.receiveShadow = !k.plain; m.count = 0; m.visible = false;
         if (geo.attributes.aSway) g.setAttribute('aHit', hit); if (lamp) { g.setAttribute('aL', lamp[0]); g.setAttribute('aD', lamp[1]); }
         if (k.plain) m.renderOrder = 1; this.group.add(m); return m;
-      }); }); k.meshes = k.levels.flat();
+      }); }); k.meshes = k.levels.flat(); if (!LOW && !k.plain && (L => L.water || L.ground.puddle > 0)(this.L)) k.levels[0].forEach((m, pi) => { if (!(m.layers.mask & 1)) return; const V = k.levels.map(l => l[pi]); if (V.every(Boolean)) for (const c of aynaKopya(V, m.geometry.attributes.aSway ? 2 : 1)) { this.group.add(c); k.meshes.push(c); } });
       /* gölge verenler ayrı listede: kadraj dışındaki ağacın da gölgesi düşer */
       if (k.cast) k.shade = k.levels.map(l => { const M = dyn(16); return l.map(o => { const g = new THREE.BufferGeometry(); g.index = o.geometry.index; for (const n of ['position', 'normal', 'uv']) if (o.geometry.attributes[n]) g.attributes[n] = o.geometry.attributes[n]; g.boundingSphere = o.geometry.boundingSphere; const m = new THREE.InstancedMesh(g, o.material, 0); m.instanceMatrix = M; m.frustumCulled = false; m.castShadow = true; m.layers.set(STAT); m.visible = false; this.group.add(m); return m; }); });
       // geçiş uzaklığı (ölçek 1 için): sapma ekranda bir pikselin altına inince; seyrelen yapraklar yumuşak geçişle
@@ -487,7 +496,7 @@ let bm; function blobMat() {
 /* lamba haleleri: tek nokta bulutu */
 export function halo(L) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new F32(L.flatMap(q => [q.x, q.y, q.z]), 3)); g.setAttribute('color', new F32(L.flatMap(q => [q.hue.r, q.hue.g, q.hue.b]), 3)); g.setAttribute('sz', new F32(L.map(q => q.glow), 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: innerHeight } }, vertexShader: 'attribute vec3 color;attribute float sz;varying vec3 c;varying float f;uniform float h;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);f=exp(min(m.z,0.)*.012);m.xyz*=1.-.25/max(.3,length(m.xyz));gl_Position=projectionMatrix*m;gl_PointSize=min(sz*h*projectionMatrix[1][1]/max(.3,-m.z),h*.8);}', fragmentShader: 'varying vec3 c;varying float f;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),3.)*.55+pow(max(0.,1.-d*3.5),2.)*1.6;gl_FragColor=vec4(c*a*f,1.);}' });
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...PARLA, uniforms: { h: { value: innerHeight } }, vertexShader: 'attribute vec3 color;attribute float sz;varying vec3 c;varying float f;uniform float h;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);f=exp(min(m.z,0.)*.012);m.xyz*=1.-.25/max(.3,length(m.xyz));gl_Position=projectionMatrix*m;gl_PointSize=min(sz*h*projectionMatrix[1][1]/max(.3,-m.z),h*.8);}', fragmentShader: 'varying vec3 c;varying float f;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),3.)*.55+pow(max(0.,1.-d*3.5),2.)*1.6;gl_FragColor=vec4(c*a*f,1.);}' });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 4; return p;
 }
 /** Bitki türleri: ada bölümlerinin bitki örtüsü */

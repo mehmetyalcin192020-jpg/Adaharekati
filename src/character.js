@@ -4,7 +4,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { models, clips, part } from './assets.js';
 import { ELDE, KILIK, onBirak } from './donem.js';
-import { clamp } from './utils.js';
+import { clamp, LOW } from './utils.js';
+import { tenli, TEN } from './ten.js';
 import { OFF, STAT } from './golge.js';
 import { kademe, birak } from './lod.js';
 
@@ -28,13 +29,14 @@ for (const k of 'LR') { REST[k].arm = frame(REST[k].dir, REST[k].hinge, new Q4()
 const WOUNDS = 6, NOLAMP = { c: new V3(), d: new THREE.Vector4(0, 1, 0, 1) };
 function bleeding(mat, wound, lamp = NOLAMP) {
   mat.onBeforeCompile = s => {
-    s.uniforms.wound = { value: wound }; s.uniforms.lampC = { value: lamp.c }; s.uniforms.lampD = { value: lamp.d }; s.vertexShader = 'varying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind=position;');
+    if (!LOW) tenli(s); s.uniforms.wound = { value: wound }; s.uniforms.lampC = { value: lamp.c }; s.uniforms.lampD = { value: lamp.d }; s.vertexShader = 'varying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind=position;');
     s.fragmentShader = `uniform vec4 wound[${WOUNDS}];uniform vec3 lampC;uniform vec4 lampD;varying vec3 vBind;float wet=0.;\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+     ${LOW ? '' : TEN}
      for(int i=0;i<${WOUNDS};i++){vec4 w=wound[i];if(w.w<=0.)continue;vec3 q=vBind-w.xyz;q.y*=q.y<0.?.6:1.15; // kan aşağı süzülür
       vec3 b=vBind+.012*sin(vBind.yzx*83.+w.yzx*9.)+.02*sin(vBind.zxy*37.); // eğri büğrü örgü: düzenli desen seçilmesin
       float n=sin(b.x*95.+w.y*40.+b.z*31.)*sin(b.y*70.+b.z*83.)+.5*sin(b.x*211.+b.y*90.)*sin(b.y*187.+b.z*160.-b.x*70.),d=length(q);
       float k=smoothstep(w.w,w.w*.5,d+n*w.w*.17),c=smoothstep(.013,.007,length(vBind-w.xyz)+n*.0015);
-      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.05,.05)+vec3(.045,.001,.001),k*.93);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.010,.002,.002),c);wet=max(wet,k);}diffuseColor.rgb*=lampD.w;`)
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.05,.05)+vec3(.045,.001,.001),k*.93);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.010,.002,.002),c);wet=max(wet,k);}${LOW ? '' : 'sacM*=1.-wet;'}diffuseColor.rgb*=lampD.w;`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif(lampC.r+lampC.g+lampC.b>0.)reflectedLight.directDiffuse+=lampC*(max(dot((vec4(normal,0.)*viewMatrix).xyz,lampD.xyz),0.)*.85+.15)*material.diffuseColor*RECIPROCAL_PI;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,wet*.75);');
   }; mat.customProgramCacheKey = () => 'kanayan'; return mat;

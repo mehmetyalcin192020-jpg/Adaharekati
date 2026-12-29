@@ -1,6 +1,6 @@
 /* Görünürlük: kadraja girmeyen örnekler çizim listesine alınmaz. Kadraj birkaç derece paylı tutulur; oyuncu paydan taşmadıkça listeler yeniden kurulmaz */
 const PAD = .1, SLACK = .7, MOVE = .6; // rad, m, m
-export const view = { x: 1e9, y: 0, z: 0, P: new Float64Array(15), id: 0, h: 768, px: 500, st: .024 }; // h: çizilen görüntünün yüksekliği (yüksek kalitede bir buçuk katı: basamaklar çeyrek piksele göre ölçüldü, altıda birinde geçilir; kar ve su parlaması farkı büyütür), px: 1 m uzakta metre başına piksel (uzaklık basamakları buna bakar), st: gölgede seçilen en küçük ayrıntı (m)
+export const view = { x: 1e9, y: 0, z: 0, P: new Float64Array(15), id: 0, h: 768, px: 500, st: .024, yans: false }; // h: çizilen görüntünün yüksekliği (yüksek kalitede bir buçuk katı: basamaklar çeyrek piksele göre ölçüldü, altıda birinde geçilir; kar ve su parlaması farkı büyütür), px: 1 m uzakta metre başına piksel (uzaklık basamakları buna bakar), st: gölgede seçilen en küçük ayrıntı (m)
 const K = new Float64Array(12);
 function axes(cam) { const e = cam.matrixWorld.elements; for (let i = 0; i < 3; i++) { K[i] = e[i]; K[3 + i] = e[4 + i]; K[6 + i] = -e[8 + i]; } return e; }
 /** Kamera, son kurulan paylı kadrajın dışına taştıysa kadrajı yeniler. @returns listeler yeniden kurulmalı mı */
@@ -8,7 +8,8 @@ export function look(cam, force) {
   const e = axes(cam), tv = Math.tan(cam.fov * Math.PI / 360) / cam.zoom, th = tv * cam.aspect, P = view.P; let bad = force || Math.hypot(e[12] - view.x, e[14] - view.z) > MOVE || Math.abs(e[13] - view.y) > MOVE; const px = view.h / 2 / tv; if (px > view.px * 1.08 || px < view.px * .8) bad = true;
   if (!bad) for (let c = 0; c < 4 && !bad; c++) { const a = c & 1 ? th : -th, b = c & 2 ? tv : -tv, x = K[6] + K[0] * a + K[3] * b, y = K[7] + K[1] * a + K[4] * b, z = K[8] + K[2] * a + K[5] * b; for (let i = 0; i < 12; i += 3) if (P[i] * x + P[i + 1] * y + P[i + 2] * z < 0) { bad = true; break; } }
   if (!bad) return false; view.px = px; view.x = e[12]; view.y = e[13]; view.z = e[14]; view.id++;
-  for (let p = 0; p < 4; p++) { const h = p < 2, a = Math.min(1.5, Math.atan(h ? th : tv) + PAD), c = Math.cos(a) * (p & 1 ? -1 : 1), s = Math.sin(a), o = h ? 0 : 3; for (let i = 0; i < 3; i++) P[p * 3 + i] = K[o + i] * c + K[6 + i] * s; }
+  const ust = view.yans ? 3 : -1; // aşağı bakınca suda, kadrajın üstünde kalan ağaç ve çatılar yansır
+  for (let p = 0; p < 4; p++) { const h = p < 2, a = Math.min(1.5, Math.atan(h ? th : tv) + PAD + (p == ust ? Math.max(0, 2 * Math.asin(Math.max(-1, Math.min(1, -K[7]))) + PAD * 2) : 0)), c = Math.cos(a) * (p & 1 ? -1 : 1), s = Math.sin(a), o = h ? 0 : 3; for (let i = 0; i < 3; i++) P[p * 3 + i] = K[o + i] * c + K[6 + i] * s; }
   for (let i = 0; i < 3; i++) P[12 + i] = K[6 + i]; return true;
 }
 /** küre paylı kadraja değiyor mu */

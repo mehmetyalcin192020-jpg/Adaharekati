@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { seen, view } from './gorus.js';
 import { golgeTak, golgeCikar } from './lod.js';
+import { LOW } from './utils.js';
 
 export const STAT = 1, OFF = 2; // katmanlar: durağan gölge veren · kadraj dışında kalıp yalnızca gölgesi çizilen asker
 /** son karede çizilenler (gölge dahil): FPS göstergesi okur */
@@ -12,6 +13,7 @@ const { min, max, floor, ceil, hypot } = Math;
 /* Gölge haritası yalnızca derinliktir (16 bit) ve karşılaştırmayı ekran kartı yapar. three.js'in PCFSoft süzgeci (4×4 hücre, ağırlıklar 1-f, 1, 1, f)
    16 ayrı okuma yerine 4 süzgeçli okumayla birebir aynı sonucu verir. TEK_OKUMA: yaprakların hafif süzgeci (2×2 hücre) */
 const CH = THREE.ShaderChunk, bas = CH.shadowmap_pars_fragment.indexOf('float texture2DCompare('), YUMUSAK = el => `
+	#define GD( x, y ) textureLod( shadowMap, vec3( c.xy + vec2( x, y ) * tx, zf ), 0. )
 	float getShadow( highp sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
 		shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias; vec3 c = shadowCoord.xyz;
 		if ( c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1. ) return 1.;
@@ -28,12 +30,21 @@ const CH = THREE.ShaderChunk, bas = CH.shadowmap_pars_fragment.indexOf('float te
 		return textureLod( shadowMap, c, 0. );
 		#else
 		vec2 a = 2. - f, b = 1. + f, p = c.xy - ( f + ( 1. - f ) / a ) * tx, q = c.xy + ( 1. + f / b - f ) * tx;
-		return ( ( textureLod( shadowMap, vec3( p, c.z ), 0. ) * a.x + textureLod( shadowMap, vec3( q.x, p.y, c.z ), 0. ) * b.x ) * a.y + ( textureLod( shadowMap, vec3( p.x, q.y, c.z ), 0. ) * a.x + textureLod( shadowMap, vec3( q, c.z ), 0. ) * b.x ) * b.y ) / 9.;
+		float s = ( ( textureLod( shadowMap, vec3( p, c.z ), 0. ) * a.x + textureLod( shadowMap, vec3( q.x, p.y, c.z ), 0. ) * b.x ) * a.y + ( textureLod( shadowMap, vec3( p.x, q.y, c.z ), 0. ) * a.x + textureLod( shadowMap, vec3( q, c.z ), 0. ) * b.x ) * b.y ) / 9.;
+		#ifdef GENIS_GOLGE
+		/* Değdiği yerde keskin, uzadıkça yumuşayan gölge: engel ışık yönünde UZAK metreden ötedeyse kenar 4 yerine 8 piksele yayılır */
+		float zf = c.z - GENIS_GOLGE, k = GD( -3., -3. ) + GD( 3., -3. ) + GD( -3., 3. ) + GD( 3., 3. );
+		if ( ( k > 3.99 && s > .99 ) || ( k < .01 && s < .01 ) ) return s;
+		k += GD( -1., -3. ) + GD( 1., -3. ) + GD( -3., -1. ) + GD( -1., -1. ) + GD( 1., -1. ) + GD( 3., -1. ) + GD( -3., 1. ) + GD( -1., 1. ) + GD( 1., 1. ) + GD( 3., 1. ) + GD( -1., 3. ) + GD( 1., 3. ); k *= .0625;
+		return mix( k, min( s, k ), GD( 0., 0. ) );
+		#else
+		return s;
+		#endif
 		#endif`}
 	}
 #endif
 `;
-const ON = 'precision highp sampler2DShadow;\n' + CH.shadowmap_pars_fragment.slice(0, bas).replace('uniform sampler2D directionalShadowMap', 'uniform highp sampler2DShadow directionalShadowMap');
+const ON = `precision highp sampler2DShadow;\n${LOW ? '' : '#define GENIS_GOLGE .030\n'}` + /* 5 m / gölge kamerasının derinliği (169 m) */ CH.shadowmap_pars_fragment.slice(0, bas).replace('uniform sampler2D directionalShadowMap', 'uniform highp sampler2DShadow directionalShadowMap');
 CH.shadowmap_pars_fragment = ON + YUMUSAK(false);
 /** Ekran kartı karşılaştırılmış dört hücreyi gerçekten süzüyor mu: süzmüyorsa hücreler tek tek okunup elle süzülür */
 function suzuyor(gl) {
@@ -89,15 +100,17 @@ export function createShadow(renderer, scene, camera, sun, half, step, off) {
   const kaba = view.st = st * 3; // gölge 4 x 4 piksel yumuşatılır: üç piksellik ayrıntı yeter
   sun.shadow.map = live; sun.shadow.camera.updateProjectionMatrix();
   SM.render = (lights, sc, cam) => {
-    if (sc != scene || !lights.length || off()) return;
+    if (gec || sc != scene || !lights.length || off()) return;
     golgeTak(kaba); if (dirty) { if (kay) kaydir(lights, cam); else { const n = renderer.info.render.triangles; root.children = roots; pass(still, root, 1 << STAT, lights, cam, true); agir = renderer.info.render.triangles - n > 3e5; } }
     if (dirty && (!kay || kay[0] || kay[1] || kay[2] || ek.children.length)) restore(HEP); else { for (const r of was) restore(r); if (dirty && karo) restore(karo); } // hareketlilerin önceki yeri ve yenilenen karo
     if (dolu(now)) { area(now); pass(live, dyn, 1 | 1 << OFF, lights, cam); }
     golgeCikar(); was = simdi; dirty = false;
   };
-  let roots = [];
+  let roots = [], gec = false;
   const caster = o => { let c = casts.get(o); if (c === undefined) { c = 0; o.traverse(m => { if (m.castShadow) c = max(c, m.isSkinnedMesh ? 2.6 : 1.3); }); casts.set(o, c); } return c; };
   return {
+    /** bu karede gölge zaten çizildi (yansımanın çizimi sırasında): ikinci kez çizilmesin */
+    atla(v) { gec = v; },
     /** nesneler değişti: saklanan gölge yenilensin */
     touch() { fresh = true; }, get still() { return still; }, get kay() { return kay; }, live, get was() { return was; },
     /** @param fill (pencere sınaması) => durağan gölge verenlerin listesini kurar  @param stat durağan nesnelerin toplandığı gruplar  @param oynak onlardan biri şu an kıpırdıyor: saklanan parça bayat kalmasın */

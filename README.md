@@ -27,7 +27,9 @@
 | `src/havuz.js`, `src/isci.js` | Yükleme havuzu: indirme, model açma ve doku çözme yardımcı iş parçacıklarında; kurulamazsa eski yola döner |
 | `src/effects.js`, `src/audio.js`, `src/hud.js` | Parçacık ve izler, sesler, göstergeler |
 | `src/scene.js` | Çizici, ışık, gökyüzü, bulut gölgesi, Performans kipinde otomatik kalite |
-| `src/post.js` | Ortam gölgesi, güneş huzmesi, bloom, AgX renk eğrisi |
+| `src/post.js` | Ortam gölgesi, güneş huzmesi, hacimsel ışık, hareket bulanıklığı, bloom, AgX renk eğrisi |
+| `src/yansima.js` | Düzlemsel yansıma: deniz ve su birikintileri için sahnenin aynalanmış resmi |
+| `src/ten.js` | Yüzey altı saçılma: deride ve karda ışığın içeri işleyip yayılması |
 | `src/island.js`, `src/foliage.js`, `src/sea.js` | Arazi ve nesneler, bitkiler ve rüzgâr, deniz |
 | `src/story.js` | Hikâye bölümü: mekân seçimi, yükleme, yağış, ilerleme, bitiş |
 | `src/squad.js` | Hikâye düşmanları: sayı, gruplar, doğma, yol bulma, kalınan yer |
@@ -128,6 +130,21 @@ Görüntüyü değiştirmeden işi azaltan kurallar; yeni kod yazarken bozulmama
 - Malzeme `clone()` ile çoğaltılırsa `dress` yeniden çağrılmalı: kopya gölgelendirici ekini taşımaz, hem farklı görünür hem de oyunun ortasında derlenir.
 - Her karede çalışan kodda yeni vektör ya da dizi açılmaz.
 - Sonucu görmek için ana menü > "Hız ölçümü".
+
+### Görüntü geçişleri
+
+Bir kare sırayla şunlardan oluşur; hepsi yalnızca Yüksek kalitede çalışır, Performans kipi eski, hafif yolu izler.
+
+1. **Yansıma** (`yansima.js`): yalnızca denizin göründüğü ya da su birikintisi olan açık alanlarda, yarı çözünürlükte. Ayna düzlemi birikintilerin durduğu zemin, birikinti yoksa denizdir. Denizin görünüp görünmediği ekran kartına sorulur (`ayna.bak`).
+2. **Sahne**: güneş gölgesinin kenarı, gölgeyi düşüren nesne uzaklaştıkça genişler (`golge.js`, `GENIS_GOLGE`).
+3. **Hacimsel ışık** (`post.js`, `volMat`): çeyrek çözünürlükte, gölge haritası boyunca 18 adım; en yakın altı lamba da havayı aydınlatır. Yoğunluğu mekânın sisine bağlıdır.
+4. **Duman ve kıvılcım**: sahnenin derinliğini okuyarak çizilir, duvara ve zemine değdiği yerde keskin çizgi bırakmaz.
+5. **Hareket bulanıklığı** ve renk: yalnızca kameranın hareketinden doğar, eldeki silah net kalır. Menüden kapatılır; cihazda "hareketi azalt" açıksa kapalı başlar.
+
+Kurallar:
+
+- Katmanlar: `UFAK` yansımada çizilmez (ot, yakındaki ağır ağların aslı), `YANS` yalnızca yansımada çizilir (aynı ağların sade kopyaları, `aynaKopya`), `SIS` sahneden sonra çizilir (parçacıklar).
+- Işık ekleyen (toplamalı) malzemeler `PARLA` karışımını kullanır. `AdditiveBlending` saydamlık kanalını doldurur, yansımada siyah kare çıkar.
 
 ### Tanıtım videoları
 

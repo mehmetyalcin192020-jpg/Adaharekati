@@ -1,6 +1,7 @@
 /* Hikâye mekânlarının yapı takımı: siperler, binalar, çitler, raylar, tüneller. Hepsi (s, l) koordinatlarında çalışır */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PARLA } from './yansima.js';
 import { boxG, join, mtx, dress, DS, lerp, sm, fbm, noise, plantKinds, shadeG, gained, TILE, hash } from './world.js';
 import { models } from './assets.js';
 import { LOW } from './scene.js';
@@ -160,7 +161,7 @@ export function makeKit(W) {
     /** göğü tarayan ışıldak: gövde, mercek ve iç içe üç saydam huzme. yon: yatay, egim: dikten sapma */
     isildak(s, l, yon = 0, egim = .6, o = {}) {
       kind('huzme', () => { const p = []; for (const [r, k] of [[3.2, .05], [5.4, .035], [8, .02]]) { const g = new THREE.CylinderGeometry(r, .5, 190, 20, 6, true).translate(0, 95, 0), P0 = g.attributes.position, c = new Float32Array(P0.count * 3); for (let i = 0; i < P0.count; i++) c.fill(k * Math.pow(1 - P0.getY(i) / 190, 1.4), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); p.push([g]); }
-        return { parts: [{ geo: mergeGeometries(p.map(([g]) => g)), mat: new THREE.MeshBasicMaterial({ color: 0xcfe0ff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: DS, fog: false }) }], far: 700, cast: false, col: false, solid: false, blob: false }; });
+        return { parts: [{ geo: mergeGeometries(p.map(([g]) => g)), mat: new THREE.MeshBasicMaterial({ color: 0xcfe0ff, vertexColors: true, transparent: true, depthWrite: false, ...PARLA, side: DS, fog: false }) }], far: 700, cast: false, col: false, solid: false, blob: false }; });
       kind('isildak', () => ({ parts: [{ geo: join([[new THREE.CylinderGeometry(.62, .62, .7, 20, 1, true), mtx(0, 1.55, 0)], [new THREE.SphereGeometry(.62, 16, 8, 0, 7, PI / 2, PI / 2), mtx(0, 1.2, 0)], [boxG(.12, 1.5, .3), mtx(-.72, .85, 0)], [boxG(.12, 1.5, .3), mtx(.72, .85, 0)], [new THREE.CylinderGeometry(.8, .95, .25, 18), mtx(0, .12, 0)]]), mat: im('duz', { color: 0x59615c, side: DS }) }, { geo: join([[new THREE.CircleGeometry(.58, 20), mtx(0, 1.86, 0, 0, 1, -PI / 2)]]), mat: glow(0xe6efff, 9) }], far: 300, col: .9, surf: 'metal' }));
       P('isildak', s, l, { ry: yon }); P('huzme', s, l, { y: 1.8, ry: yon, rx: egim, shade: 1, lit: true }); W.lamp(s, l, 2.4, { c: 0xdfe9ff, r: 16, k: 16, glow: 3, ...o });
     },

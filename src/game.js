@@ -3,7 +3,7 @@ import { suppress, warm } from './tactics.js';
 import * as THREE from 'three';
 import { $, rand, isTouch, LOW, toggleQuality } from './utils.js';
 import { EASE, G, GUNS, NADES, P, SWAP, fullMags } from './state.js';
-import { scene, camera, renderer } from './scene.js';
+import { scene, camera, renderer, bulanik } from './scene.js';
 import { part as modelPart, gokHazirla } from './assets.js';
 import { LEVELS, buildLevel } from './island.js';
 import { menuFx } from './menufx.js';
@@ -136,6 +136,9 @@ export function menuInfo(){
 }
 const help=v=>{$('menu').classList.toggle('help',v);$('helpBtn').setAttribute('aria-expanded',v);$('helpBtn').textContent=v?'Kontrolleri kapat':'Kontroller';};
 $('kalite').textContent='Görüntü: '+(LOW?'Performans':'Yüksek kalite');$('kalite').title='Değiştirince sayfa yeniden açılır';$('kalite').onclick=toggleQuality;
+/* hareket bulanıklığı: seçim hatırlanır; cihazda "hareketi azalt" açıksa kapalı başlar */
+{const b=$('bulanik'),yaz=()=>{b.textContent='Hareket bulanıklığı: '+(bulanik()?'Açık':'Kapalı');};let v=null;try{v=localStorage.getItem('adaBulanik');}catch(e){}bulanik(v?v=='1':!matchMedia('(prefers-reduced-motion:reduce)').matches);b.hidden=LOW;yaz();
+b.onclick=()=>{bulanik(!bulanik());try{localStorage.setItem('adaBulanik',bulanik()?'1':'0');}catch(e){}yaz();};}
 $('helpBtn').onclick=()=>help(!$('menu').classList.contains('help'));
 export function showMenu(s,title,text,btn){
  G.state=s;$('mTitle').textContent=title;$('mText').textContent=text;$('go').textContent=btn;$('menu').dataset.s=s;menuInfo();help(false);$('menu').style.display='';menuFx();$('hud').style.display='none';$('menu').scrollTop=0;

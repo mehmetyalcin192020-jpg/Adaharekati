@@ -5,7 +5,8 @@ import { kademe, birak } from './lod.js';
 import { models, part } from './assets.js';
 import { camera } from './scene.js';
 import { G, GUNS, P, SILAH, SWAP } from './state.js';
-import { Spring, rand, clamp } from './utils.js';
+import { Spring, rand, clamp, LOW } from './utils.js';
+import { kolTeni } from './ten.js';
 import { RC } from './recoil.js';
 import { addFx, ejectShell, ejectHull, muzzleFx, blastFx, particle, tracer } from './effects.js';
 import { sfx } from './audio.js';
@@ -45,7 +46,7 @@ function mount(ad, root = models[ad]) {
   return q;
 }
 function unmount(ad) { const q = RIG[ad]; if (!q) return; birak(q.root); q.root.removeFromParent(); q.round?.removeFromParent(); delete RIG[ad]; if (rig == q) { rig = null; hand = -1; } }
-function hands(h) { for (const c of handR?.children ?? []) birak(c); handR?.clear(); if (kol) { birak(kol); kol.removeFromParent(); } kol = h.getObjectByName('sol') ?? h.userData.sol; h.userData.sol = kol; const r = h.userData.sag ??= h.getObjectByName('sag'); solid(r); solid(kol); kademe(r, YAKIN); kademe(kol, YAKIN); handR.add(r); handL.add(kol); }
+function hands(h) { for (const c of handR?.children ?? []) birak(c); handR?.clear(); if (kol) { birak(kol); kol.removeFromParent(); } kol = h.getObjectByName('sol') ?? h.userData.sol; h.userData.sol = kol; const r = h.userData.sag ??= h.getObjectByName('sag'); solid(r); solid(kol); kademe(r, YAKIN); kademe(kol, YAKIN); handR.add(r); handL.add(kol); if (!LOW) for (const o of [r, kol]) o.traverse(m => { if (m.isMesh && m.material.name == 'kol') kolTeni(m.material); }); }
 let kol, mk = '';
 export function loadGun() {
   handL = new THREE.Group(); handR = new THREE.Group(); body.add(handL, handR); hands(models.eller); mk = 'eller';

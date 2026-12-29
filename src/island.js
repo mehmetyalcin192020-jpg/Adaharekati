@@ -11,6 +11,7 @@ import { tex, part, models, gokyuzu } from './assets.js';
 import { buildTubes, nearTube } from './tubes.js';
 import { setLit } from './effects.js';
 import { foliageKit } from './foliage.js';
+import { UFAK, aynaKopya } from './yansima.js';
 import { simple, faded, ahead, basamaklar, kac, yaricap } from './lod.js';
 import { lite, near, ORDER, GRASS, GRASS_AT, TREE } from './uzakmal.js';
 
@@ -101,8 +102,9 @@ class Tier {
     const D = MAXTEX < 4096 ? .7 : 1; const grass = many && foliageKit().grass == mat; this.sw = grass ? GRASS_AT.map(d => d * D) : many ? [Math.max(T > 5000 ? 8 : 5.5, R * 3) * D, Math.max(T > 5000 ? 18 : 13, R * 7.5) * D] : []; this.at = new Uint16Array(n); this.ord = Uint16Array.from(list, (e, i) => i); this.dst = new Float32Array(n);
     this.V = (H ? H.map((q, i) => i) : grass ? GRASS : many ? T > 5000 ? [1, .22, .05] : [1, .32, .07] : [1]).map((f, i) => {
       const s = H ? geo : f < 1 ? simple(geo, f) : geo, g = new THREE.BufferGeometry(); g.index = H && i ? new THREE.BufferAttribute(H[i].g.index.array, 1) : s.index; g.boundingSphere = s.boundingSphere; for (const k in s.attributes) g.attributes[k] = s.attributes[k]; if (many) g.setAttribute('aF', I(1)); if (g.attributes.aSway) g.setAttribute('aHit', I(1));
-      const plant = g.attributes.aSway, m = new THREE.InstancedMesh(g, plant ? i ? lite(mat) : near(mat) : mat, 0); if (plant) m.renderOrder = ORDER.leaf(i); m.instanceMatrix = I(16); m.instanceColor = I(3); m.receiveShadow = true; m.frustumCulled = false; G.world.add(m); return m;
+      const plant = g.attributes.aSway, m = new THREE.InstancedMesh(g, plant ? i ? lite(mat) : near(mat) : mat, 0); if (plant) { m.renderOrder = ORDER.leaf(i); if (o.cast === false) m.layers.set(UFAK); } m.instanceMatrix = I(16); m.instanceColor = I(3); m.receiveShadow = true; m.frustumCulled = false; G.world.add(m); return m;
     });
+    if (!LOW && o.cast !== false) for (const c of aynaKopya(this.V, 2)) G.world.add(c);
     if (o.cast ?? true) this.S = this.V.map(v => { const g = new THREE.BufferGeometry(); g.index = v.geometry.index; for (const k of ['position', 'normal', 'uv']) if (v.geometry.attributes[k]) g.attributes[k] = v.geometry.attributes[k]; const m = new THREE.InstancedMesh(g, mat, 0); m.instanceMatrix = I(16); m.castShadow = true; m.frustumCulled = false; m.layers.set(STAT); G.world.add(m); return m; });
   }
   /** yakından uzağa: öndeki yaprak arkadakini örter. Sıra bir öncekine çok yakın olduğundan araya yerleştirme yeter */

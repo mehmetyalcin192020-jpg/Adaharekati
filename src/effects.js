@@ -1,8 +1,9 @@
 /* Parçacıklar, mermi izleri, kovanlar ve mermi delikleri. Hepsi havuzdan çalışır: ateş ederken nesne yaratılmaz. */
 import * as THREE from 'three';
 import { rand } from './utils.js';
+import { PARLA } from './yansima.js';
 import { G } from './state.js';
-import { scene, camera, LOW } from './scene.js';
+import { scene, camera, LOW, sisler, derin, derinP } from './scene.js';
 import { sfx } from './audio.js';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), O = new THREE.Object3D(), Z = new THREE.Vector3(0, 0, 1);
@@ -31,18 +32,19 @@ const smokeTex = canvasTex(128, (c, s) => {
 });
 const pMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  uniforms: { map: { value: smokeTex }, h: { value: 600 } },
-  vertexShader: `attribute vec4 col;attribute vec3 info;uniform float h;varying vec4 vC;varying vec2 vI;
-    void main(){vC=col;vI=info.yz;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;
+  uniforms: { map: { value: smokeTex }, h: { value: 600 }, ...LOW ? {} : { tDepth: derin, proj: derinP, yum: { value: 0 } } },
+  vertexShader: `attribute vec4 col;attribute vec3 info;uniform float h;varying vec4 vC;varying vec2 vI,vZ;
+    void main(){vC=col;vI=info.yz;vec4 m=modelViewMatrix*vec4(position,1.);vZ=vec2(-m.z,info.x);gl_Position=projectionMatrix*m;
     gl_PointSize=info.x<=0.?0.:min(info.x*h*projectionMatrix[1][1]/max(.05,-m.z),h*1.2);if(info.x<=0.)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader: `uniform sampler2D map;varying vec4 vC;varying vec2 vI;
+  fragmentShader: `uniform sampler2D map;varying vec4 vC;varying vec2 vI,vZ;${LOW ? '' : 'uniform sampler2D tDepth;uniform vec4 proj;uniform float yum;'}
     void main(){vec2 p=gl_PointCoord-.5;float s=sin(vI.y),c=cos(vI.y);p=mat2(c,-s,s,c)*p;
-    float a=vI.x>.5?smoothstep(.5,.1,length(p)):texture2D(map,p+.5).a;a*=vC.a;if(a<.004)discard;
+    float a=vI.x>.5?smoothstep(.5,.1,length(p)):texture2D(map,p+.5).a;a*=vC.a;${LOW ? '' : `if(yum>.5){float d=texelFetch(tDepth,ivec2(gl_FragCoord.xy),0).x,z=proj.z*proj.w/(proj.w-d*(proj.w-proj.z))-vZ.x;a*=vI.x>.5?step(0.,z+.02):clamp(z/(vZ.y*.35+.02),0.,1.);}`}if(a<.004)discard; // duman duvara ve yere girerken kesilmez, yumuşakça söner
+   
     gl_FragColor=vec4(vC.rgb,1.);
     #include <colorspace_fragment>
     gl_FragColor=vec4(gl_FragColor.rgb*a,vI.x>1.5?0.:a);}`, // tür 0 duman, 1 damla, 2 parlayan kıvılcım
 });
-const points = new THREE.Points(pg, pMat); points.frustumCulled = false; points.renderOrder = 5; scene.add(points);
+const points = new THREE.Points(pg, pMat); points.frustumCulled = false; points.renderOrder = 5; scene.add(points); sisler(points); if (!LOW) points.onBeforeRender = (r, s, c) => { pMat.uniforms.yum.value = c == camera ? 1 : 0; };
 const C = new THREE.Color();
 export function particle(pos, o) {
   const p = parts[head]; head = (head + 1) % N;
@@ -120,7 +122,7 @@ export const ejectShell = (pos, vel) => { shells.add(pos, vel, SH, LOW ? 4 : 14)
 /* ---------- mermi izi: namludan hedefe uçan parlak çizgi ---------- */
 const TR = 24, tg = new THREE.BoxGeometry(1, 1, 1);
 const tracers = Array.from({ length: TR }, () => {
-  const o = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const o = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ transparent: true, ...PARLA, depthWrite: false, fog: false }));
   o.visible = false; o.frustumCulled = false; scene.add(o); return { o, a: new THREE.Vector3(), d: new THREE.Vector3(), t: 0, len: 0 };
 });
 let ti = 0;
@@ -267,6 +269,7 @@ export function boom(pos) {
   spray(pos, UP, n(8), .9, 3, { color: 0xffc060, hdr: 8, size: .9, grow: 4, life: .2, a: .9, drag: 5 });
   spray(pos, UP, n(46), 1.3, 17, { color: 0xffa040, hdr: 4, size: .07, life: .8, kind: 2, g: 11, drag: .7 });
   particle(pos, { color: 0xffd9a0, hdr: 3, size: 6, life: .1, a: .9, kind: 2 });
+  spray(pos, UP, n(18), 1.1, 3.6, { color: 0xff7a28, hdr: 3, size: .03, life: 3.2, kind: 2, g: -.35, drag: .9 }); // havada süzülüp sönen közler
   dustRing(pos.x, pos.z, n(26), 3.6);
   for (let i = 0; i < n(22); i++) { V.set(rand(-1, 1), rand(.3, 1.5), rand(-1, 1)).multiplyScalar(rand(4, 11)); chips.add(pos, V, n0.setScalar(rand(.03, .09)), rand(1.2, 2.4), Math.random() < .5 ? 0x8c1f18 : 0x2a2624); }
   const gy = G.floorY(pos.x, pos.z, pos.y); if (pos.y < gy + 1.2) scorch.add(V.set(pos.x, gy, pos.z), UP, rand(3.6, 4.6)); if (boomL) { boomL.position.copy(pos).y += .9; boomL.intensity = 420; }

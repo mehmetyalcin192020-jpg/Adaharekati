@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import './style.css';
 import { $, clamp, rand, isTouch } from './utils.js';
 import { G, NADES, P, SWAP, fullMags } from './state.js';
-import { renderer, scene, camera, render, adapt, followSun, shadowDirty, shadow } from './scene.js';
+import { renderer, scene, camera, render, adapt, followSun, shadowDirty, shadow, yansimaKur, ayna, post } from './scene.js';
 import { loadAssets, suzgec, uyuyan, adaDokulari } from './assets.js';
 import { stat as doku } from './doku.js';
 import { stat as havuz } from './havuz.js';
-import { updateSea } from './sea.js';
+import { sea, updateSea } from './sea.js';
 import { wind } from './foliage.js';
 import { LEVELS, buildLevel, updateFronds, updateTiers, early, later } from './island.js';
 import { view } from './gorus.js';
-import { updateGun, land, loadGun } from './gun.js';
+import { gun, updateGun, land, loadGun } from './gun.js';
 import { RC, updateRecoil } from './recoil.js';
 import { sfx, audio } from './audio.js';
 import { updateEffects, dustRing, jetFx, blood, groundBlood } from './effects.js';
@@ -129,8 +129,8 @@ function boot(d) {
   G.level = d?.level || 0; G.score = d?.score || 0; if (G.state == 'menu') menuInfo(); buildLevel(G.level); camera.position.set(0, 1.7, 0);
   G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); later(); requestAnimationFrame(frame);
 }
-menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
+yansimaKur([sea, gun]); menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
 suzgec(Math.min(16, renderer.capabilities.getMaxAnisotropy())); loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
   loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
-window.__game = { ready: () => ready, audio, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home, view, render, golge: shadow };
+window.__game = { ready: () => ready, audio, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home, view, render, golge: shadow, ayna, post };

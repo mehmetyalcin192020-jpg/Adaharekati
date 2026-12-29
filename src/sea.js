@@ -1,11 +1,12 @@
 /* Deniz: dalgalar, derinliğe göre renk, gökyüzü yansıması, güneş parıltısı ve kıyı köpüğü */
 import * as THREE from 'three';
-import { SKY, skyU, scene, LOW } from './scene.js';
+import { SKY, skyU, scene, camera, ayna, LOW } from './scene.js';
+import { YANSI, yansU } from './yansima.js';
 import { tex } from './assets.js';
 
 export const SEA_Y = -.55, HMAP = 128; // yükseklik haritasının yarı genişliği (m)
 const N = 256, hdata = new Uint16Array(N * N), htex = new THREE.DataTexture(hdata, N, N, THREE.RedFormat, THREE.HalfFloatType);
-const u = { ...skyU, nrm: { value: null }, foam: { value: null }, hmap: { value: htex }, time: { value: 0 }, shallow: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, spark: { value: 1 }, amp: { value: 1 }, org: { value: new THREE.Vector3(0, 0, HMAP * 2) }, isl: { value: 1 } }; // org: haritanın ortası ve genişliği, isl: ada (1) ya da hikâye mekânı (0)
+const u = { ...skyU, ...yansU, nrm: { value: null }, foam: { value: null }, hmap: { value: htex }, time: { value: 0 }, shallow: { value: new THREE.Color() }, deep: { value: new THREE.Color() }, spark: { value: 1 }, amp: { value: 1 }, org: { value: new THREE.Vector3(0, 0, HMAP * 2) }, isl: { value: 1 } }; // org: haritanın ortası ve genişliği, isl: ada (1) ya da hikâye mekânı (0)
 const mat = new THREE.ShaderMaterial({
   uniforms: u, transparent: true, fog: false,
   vertexShader: `uniform float time,amp,isl;uniform vec3 org;uniform sampler2D hmap;varying vec3 w;varying float crest;
@@ -13,7 +14,7 @@ const mat = new THREE.ShaderMaterial({
    if(isl<.5){vec2 q=(p.xz-org.xy)/org.z+.5;float g=max(abs(q.x-.5),abs(q.y-.5))>.49?-12.:texture2D(hmap,q).r;k=smoothstep(.6,6.,p.y-g)*amp;}
    float a=p.x*.11+time*.9,b=p.z*.15+p.x*.05+time*1.15,c=(p.x-p.z)*.31+time*1.7,d=(p.x*.6+p.z*.8)*.55-time*2.1;
    crest=(sin(a)*.24+sin(b)*.2+sin(c)*.09+sin(d)*.05)*k;p.y+=crest;w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `${SKY}uniform sampler2D nrm,foam,hmap;uniform float time,spark,isl;uniform vec3 org;uniform vec3 shallow,deep;varying vec3 w;varying float crest;
+  fragmentShader: `${SKY}${LOW ? '' : YANSI}uniform sampler2D nrm,foam,hmap;uniform float time,spark,isl;uniform vec3 org;uniform vec3 shallow,deep;varying vec3 w;varying float crest;
   void main(){
    vec3 V=cameraPosition-w;float dist=length(V);V/=dist;float r=length(w.xz);
    /* taban: harita küçük kaldığı için piksel başına yumuşatılmış okuma */
@@ -25,12 +26,13 @@ const mat = new THREE.ShaderMaterial({
    float fade=1./(1.+dist*.012);vec2 t=(n1.xy*.55+n2.xy*.45*fade+n3.xy*.5)*mix(.35,1.,fade)*mix(.45,1.,smoothstep(.1,2.,depth));
    vec3 n=normalize(vec3(t.x*.62,1.,t.y*.62));float nv=max(dot(n,V),.02);
    float F=.02+.98*pow(1.-nv,5.);F*=mix(1.,.62,smoothstep(20.,260.,dist)); // uzakta dalga eğimi ortalaması
-   vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;vec3 refl=skyAt(normalize(R),2.+dist*.06);
+   vec3 R=reflect(-V,n);R.y=abs(R.y)+.015;R=normalize(R);vec3 refl=skyAt(R,2.+dist*.06);float acik=1.;
+   ${LOW ? '' : `{vec3 R2=reflect(-V,normalize(vec3(n.x*mix(.55,.3,fade),1.,n.z*mix(.55,.3,fade))));R2.y=abs(R2.y)+.01;vec4 y=yansi(w,normalize(R2),18.,.4+min(dist*.03,2.6));refl=refl*(1.-y.a)+y.rgb;acik-=y.a;}`} // ağaçlar, duvarlar, tekneler: aynalı çizimden
    vec3 amb=skyAt(vec3(0.,1.,0.),90.);float day=dot(amb,vec3(.33))*.9+max(sunD.y,.12)*dot(sunC,vec3(.33))*.75;
    float k=1.-exp(-max(depth,0.)*.42);vec3 body=mix(shallow,deep,k)*day;
    body+=shallow*sunC*max(crest+.12,0.)*.55*pow(max(dot(V,-normalize(vec3(sunD.x,.0,sunD.z))),0.),2.)*k; // dalga sırtından geçen ışık
    vec3 H=normalize(sunD+V);float s=pow(max(dot(n,H),0.),mix(520.,140.,smoothstep(5.,220.,dist)));
-   vec3 c=mix(body,refl,F)+sunC*s*spark*mix(5.,1.6,smoothstep(5.,220.,dist));
+   vec3 c=mix(body,refl,F)+sunC*s*spark*acik*mix(5.,1.6,smoothstep(5.,220.,dist));
    /* köpük: kıyıya vuran çizgiler ve sırtlar */
    float f1=texture2D(foam,w.xz*.16+t*.05+vec2(time*.02,0.)).r,f2=texture2D(foam,w.zx*.41-t*.04-vec2(0.,time*.03)).r,ff=f1*.75+f2*.5;
    float wob=n3.x*.9+n1.y*.35,ph=depth*4.2+time*.75+wob*1.6;
@@ -52,6 +54,11 @@ function grid(r0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
 }
 export const sea = new THREE.Mesh(grid(40), mat); sea.position.y = SEA_Y; sea.frustumCulled = false; sea.renderOrder = 1; scene.add(sea);
+/* deniz gerçekten görünüyor mu: ekran kartı önceki karelerin cevabını verir, görünmüyorsa aynalı çizim yapılmaz */
+if (!LOW) {
+  let q = null, bekle = false, ac = false; sea.onBeforeRender = (r, s, c) => { if (c != camera || bekle) return; const gl = r.getContext(); q ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, q); ac = true; };
+  sea.onAfterRender = r => { if (ac) { r.getContext().endQuery(r.getContext().ANY_SAMPLES_PASSED_CONSERVATIVE); ac = false; bekle = true; } }; ayna.bak = r => { const gl = r.getContext(); ayna.h = sea.position.y; if (!sea.visible) ayna.su = false; else if (bekle && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { ayna.su = !!gl.getQueryParameter(q, gl.QUERY_RESULT); bekle = false; } };
+}
 
 const ring = sea.geometry; let disc = null, wtex = null;
 function look(L) { u.nrm.value = tex.dalga_normal; u.foam.value = tex.kopuk; u.shallow.value.set(L.seaA); u.deep.value.set(L.seaB); u.spark.value = L.spark; u.amp.value = L.waves; }
