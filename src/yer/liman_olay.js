@@ -171,7 +171,7 @@ function us(O) {
 /* ---------- kapanış: aynı gün, öğle ---------- */
 /** Havuz kapağına sıkışmış geminin patlaması, kapağın yok oluşu ve havuza dolan su */
 export function film(S, bitir) {
-  const L = S.L, W = S.W, grup = new THREE.Group(), kam = camera.position.clone(), X0 = 3000, bak = new V3(), gizli = []; grup.position.set(X0, 0, 0); scene.add(grup); for (const g of [...S.gruplar, sea, ...camera.children]) { gizli.push([g, g.visible]); g.visible = false; }
+  const L = S.L, W = S.W, grup = new THREE.Group(), kam = camera.position.clone(), X0 = 3000, bak = new V3(), gizli = []; grup.position.set(X0, 0, 0); scene.add(grup); for (const g of [...S.gruplar, sea, ...camera.children.filter(c => !c.isLight)]) { /* ışık gizlenmez: ışık sayısı değişirse bütün gölgelendiriciler yeniden derlenir */ gizli.push([g, g.visible]); g.visible = false; }
   const sahte = Object.create(W, { group: { value: grup } }); let gemi, su, sel, yirtik, kapak = [];
   const O = new Sahne(S, sahte, null, O => {
     O.koy = (o, p, ry = 0, rx = 0, rz = 0) => { o.position.copy(p); o.rotation.set(rx, ry, rz, 'YXZ'); o.updateMatrixWorld(true); return o; };

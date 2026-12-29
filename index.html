@@ -26,6 +26,7 @@
         <button id="helpBtn" aria-expanded="false" aria-controls="mHelp">Kontroller</button>
         <button id="kalite"></button>
         <button id="fpsBtn"></button>
+        <button id="olcumBtn">Hız ölçümü</button>
       </div>
     </div>
   </div>
@@ -51,6 +52,13 @@
 </div>
 <div id="tanitim" role="dialog" aria-label="Mekân tanıtımı" hidden><video id="tanitimV" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video><p id="tanitimY" role="status" aria-live="off"></p><p id="tanitimG">Geçmek için dokun ya da bir tuşa bas</p></div>
 <div id="fps" role="status" aria-live="off" hidden></div>
+<section id="olcum" aria-labelledby="olcumY" hidden>
+  <h2 id="olcumY" role="status"></h2>
+  <div id="olcumS"><table id="olcumT"></table></div>
+  <p id="olcumN">Süreler milisaniyedir, küçük olan iyidir. 60 FPS için bir kare 16,7 ms'yi, 120 FPS için 8,3 ms'yi geçmemeli. “Tam kare”, ekranın hızından bağımsız gerçek yüktür.</p>
+  <textarea id="olcumA" readonly hidden rows="8" aria-label="Ölçüm sonucu"></textarea>
+  <div id="olcumB"><button id="olcumP">Sonucu paylaş</button><button id="olcumK">Kapat</button></div>
+</section>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <button class="tb" id="bFire">ATEŞ</button>

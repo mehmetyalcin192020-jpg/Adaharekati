@@ -19,7 +19,7 @@ def donustur(j):
 def is_(f):
     a = os.path.getsize(f); j = json.load(open(f)); j = donustur(j) if 'buffers' in j else {k: donustur(v) for k, v in j.items()}; json.dump(j, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); return a, os.path.getsize(f)
 if __name__ == '__main__':
-    F = sorted(glob.glob(KOK + '/*/*.gltf.json') + glob.glob(KOK + '/story/silah_p.json'), key=os.path.getsize, reverse=True)
+    F = sorted(glob.glob(KOK + '/*/*.gltf.json') + [f for f in glob.glob(KOK + '/story/silah_*.json') + glob.glob(KOK + '/story/cam.json')], key=os.path.getsize, reverse=True)
     with Pool(int(os.environ.get('IS', 4))) as p: R = p.map(is_, F, 1)
     print(len(F), 'dosya', round(sum(a for a, _ in R) / 1e6, 1), '->', round(sum(b for _, b in R) / 1e6, 1), 'MB')
     for g, L in GRUP.items():

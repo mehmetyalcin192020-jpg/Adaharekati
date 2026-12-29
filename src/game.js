@@ -46,14 +46,15 @@ export function hurt(d,src){
 }
 export function saveBest(){G.best=Math.max(G.best,G.score);try{localStorage.setItem('adaBest',G.best);}catch(e){}}
 /* sağlık çantası: küçük askerî sandık, üstünde ve yanlarında yeşil zeminde beyaz artı */
-let crossT;
-function medkit(){
+let crossT,crossM,canta,cantaG;
+export function medkit(){
+ const m=modelPart('sandik2');if(cantaG==m.geometry)return canta.clone(); // bir kez kurulur; sonrakiler aynı ağları kullanır
  if(!crossT){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#1f7a45';x.beginPath();x.roundRect(4,4,120,120,18);x.fill();x.fillStyle='#f3f1e6';x.fillRect(50,24,28,80);x.fillRect(24,50,80,28);crossT=new THREE.CanvasTexture(c);crossT.colorSpace=THREE.SRGBColorSpace;crossT.anisotropy=4;}
- const g=new THREE.Group(),m=modelPart('sandik2');m.geometry.computeBoundingBox();const s=m.geometry.boundingBox.getSize(new THREE.Vector3()),c=m.geometry.boundingBox.getCenter(new THREE.Vector3()),k=.62/Math.max(s.x,s.z);
+ const g=new THREE.Group();m.geometry.computeBoundingBox();const s=m.geometry.boundingBox.getSize(new THREE.Vector3()),c=m.geometry.boundingBox.getCenter(new THREE.Vector3()),k=.62/Math.max(s.x,s.z);
  const box=new THREE.Mesh(m.geometry,m.material);box.scale.setScalar(k);box.position.copy(c).multiplyScalar(-k);box.castShadow=box.receiveShadow=true;g.add(box);
- const mat=new THREE.MeshStandardMaterial({map:crossT,transparent:true,roughness:.7,emissive:0xffffff,emissiveMap:crossT,emissiveIntensity:.25,polygonOffset:true,polygonOffsetFactor:-2}),q=Math.min(s.x,s.z)*k*.8,top=new THREE.Mesh(new THREE.PlaneGeometry(q,q),mat);top.rotation.x=-Math.PI/2;top.position.y=s.y*k/2+.012;g.add(top);
+ const mat=crossM??=new THREE.MeshStandardMaterial({map:crossT,transparent:true,roughness:.7,emissive:0xffffff,emissiveMap:crossT,emissiveIntensity:.25,polygonOffset:true,polygonOffsetFactor:-2}),q=Math.min(s.x,s.z)*k*.8,top=new THREE.Mesh(new THREE.PlaneGeometry(q,q),mat);top.rotation.x=-Math.PI/2;top.position.y=s.y*k/2+.012;g.add(top);
  const h=s.y*k*.62;for(const r of [0,1]){const o=new THREE.Mesh(new THREE.PlaneGeometry(h,h),mat);const z=s.x>s.z;o.rotation.y=(z?0:Math.PI/2)+r*Math.PI;o.position.set(z?0:(r?-1:1)*(s.x*k/2+.014),0,z?(r?-1:1)*(s.z*k/2+.014):0);g.add(o);}
- return g;}
+ cantaG=m.geometry;canta=g;return g.clone();}
 export function kill(e,part,dir,blast=0,src=null,shot=0){
  const headshot=part=='head',pts=e.t.score*(headshot?2:1);G.score+=pts;die(e,dir,part,blast,src,shot);scorePop(pts,headshot);
  const sq=e.squad;if(sq)sq.kills++;

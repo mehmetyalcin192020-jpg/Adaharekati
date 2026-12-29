@@ -50,7 +50,9 @@ export const boya = (ad, renk) => takas.set(ad, renk);
 /** modeli yükler; use(gltf, ışık haritası) dokularını ekran kartına gönderir */
 export async function model(url, loader, use) {
   url = abs(url); const { glb, maps, isik } = await run('model', url), dir = url.slice(0, url.lastIndexOf('/') + 1), n = (await Promise.all([...new Set(maps)].map(m => fetchMap(sw(dir + m))))).reduce((a, h) => a + size(h), 0);
-  await lock(n); try { return await use(await loader.parseAsync(glb, dir), isik); } finally { free(n); }
+  await lock(n); try { const g = await loader.parseAsync(glb, dir); await basamakAc(g); return await use(g, isik); } finally { free(n); }
 }
+/** dosyadaki hazır uzaklık basamakları (blender/basamak_yaz.py): erişimci numaraları -> üçgen listeleri (lod.js) */
+async function basamakAc(g) { const L = []; g.scene.traverse(o => { const u = o.geometry?.userData; if (Array.isArray(u?.bas)) { const b = u.bas; u.bas = null; L.push(Promise.all(b.map(async ([e, i]) => [e, (await g.parser.getDependency('accessor', i)).array])).then(l => { u.bas = { n: o.geometry.index.count, v: o.geometry.attributes.position.count, L: l }; })); } }); await Promise.all(L); }
 /** GLTFLoader'ın doku yükleyicisi */
 export const maps = { isImageBitmapLoader: true, load(url, ok, _, no) { picture(sw(url), false).then(ok, no); }, setCrossOrigin() { return this; }, setRequestHeader() { return this; } };

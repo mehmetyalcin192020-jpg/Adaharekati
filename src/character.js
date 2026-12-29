@@ -6,12 +6,13 @@ import { models, clips, part } from './assets.js';
 import { ELDE, KILIK, onBirak } from './donem.js';
 import { clamp } from './utils.js';
 import { OFF, STAT } from './golge.js';
+import { kademe, birak } from './lod.js';
 
 /* Kemiklerin dinlenme dönüşü birim, dinlenme duruşu T: sol kol +x, sağ kol -x, bacaklar -y yönüne bakar. */
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, V = (x, y, z) => new V3(x, y, z);
 const NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'uaL', 'faL', 'handL', 'thL', 'shL', 'ftL', 'toeL', 'clavR', 'uaR', 'faR', 'handR', 'thR', 'shR', 'ftR', 'toeR'];
 const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck' }; for (const k of 'LR') Object.assign(PAR, { ['clav' + k]: 'chest', ['ua' + k]: 'clav' + k, ['fa' + k]: 'ua' + k, ['hand' + k]: 'fa' + k, ['th' + k]: 'hips', ['sh' + k]: 'th' + k, ['ft' + k]: 'sh' + k, ['toe' + k]: 'ft' + k });
-const qa = new Q4(), qb = new Q4(), qc = new Q4(), qi = new Q4(), va = V(), vb = V(), vc = V(), vd = V(), m4 = new THREE.Matrix4(), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1);
+const qa = new Q4(), qb = new Q4(), qc = new Q4(), qi = new Q4(), va = V(), vb = V(), vc = V(), vd = V(), K1 = V(), K2 = V(), K3 = V(), K4 = V(), K5 = V(), K6 = V(), m4 = new THREE.Matrix4(), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1);
 
 /** klipten bir kemiğin model uzayındaki dönüşü; phase 0..1 */
 function sample(clip, name, phase, out) {
@@ -51,6 +52,10 @@ export function prepLimbs() {
   const next = () => { const [t, b] = list.shift(); if (!models[t]) return; const sk = models[t].getObjectByName('govde').skeleton; limb(t, b, sk.boneInverses[sk.bones.findIndex(o => o.name == b)]); if (list.length) setTimeout(next, 30); }; setTimeout(next, 300);
 }
 
+/* three.js iskeletli ağın çizim sırası için sınır küresi ister ve bunu bulmak için bütün köşeleri işlemcide büker: 35 bin köşe, asker sahneye her girdiğinde takılma.
+   Asker kadraja zaten kendi hacmiyle sokulur; sıra için ağın duruş küresi yeter */
+THREE.SkinnedMesh.prototype.computeBoundingSphere = function () { const g = this.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); this.boundingSphere = g.boundingSphere.clone(); };
+
 export class Soldier {
   constructor(tur) {
     const type = KILIK.model[tur], el = KILIK.silah[tur]; this.uc = ELDE[el].uc; this.root = clone(models[type]); this.b = {}; this.D = {}; this.pos = {}; this.rest = {}; this.phase = Math.random(); this.move = 0; this.aim = 0; this.legYaw = 0; this.idle = Math.random();
@@ -63,7 +68,7 @@ export class Soldier {
     });
     for (const n of NAMES) { this.D[n] = new Q4(); this.pos[n] = V(); this.rest[n] = this.b[n].position.clone(); }
     this.hip = this.rest.hips.clone(); this.len = { ua: this.rest.faL.length(), fa: this.rest.handL.length() };
-    this.gun = new THREE.Group(); models[el].traverse(m => { if (!m.isMesh) return; const o = new THREE.Mesh(m.geometry, m.material); o.castShadow = true; this.gun.add(o); }); this.root.add(this.gun);
+    this.gun = new THREE.Group(); models[el].traverse(m => { if (!m.isMesh) return; const o = new THREE.Mesh(m.geometry, m.material); o.castShadow = true; this.gun.add(o); }); this.root.add(this.gun); kademe(this.root);
     this.proxies(type);
   }
   /** görünmez isabet hacimleri, kemiklere bağlı */
@@ -83,10 +88,10 @@ export class Soldier {
   turn(n, axis, a) { if (Math.abs(a) < 1e-4) return; qi.setFromAxisAngle(axis, a); for (const c of SUB[n]) this.D[c].premultiply(qi); }
   arm(k, target, f, n, pole) {
     const S = this.pos['ua' + k], a = this.len.ua, b = this.len.fa, d = vd.copy(target).sub(S); let L = d.length(); const lim = (a + b) * .995; if (L > lim) { d.multiplyScalar(lim / L); L = lim; }
-    const dir = d.clone().normalize(), c = clamp((a * a + L * L - b * b) / (2 * a * L), -1, 1), pl = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), elbow = dir.clone().multiplyScalar(a * c).addScaledVector(pl, a * Math.sqrt(1 - c * c)), up = elbow.clone().normalize(), fo = d.clone().sub(elbow).normalize(), hinge = V().crossVectors(up, fo).normalize();
+    const dir = K1.copy(d).normalize(), c = clamp((a * a + L * L - b * b) / (2 * a * L), -1, 1), pl = K2.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize(), elbow = K3.copy(dir).multiplyScalar(a * c).addScaledVector(pl, a * Math.sqrt(1 - c * c)), up = K4.copy(elbow).normalize(), fo = K5.copy(d).sub(elbow).normalize(), hinge = K6.crossVectors(up, fo).normalize();
     this.D['ua' + k].copy(frame(up, hinge, qa)).multiply(REST[k].arm); this.D['fa' + k].copy(frame(fo, hinge, qa)).multiply(REST[k].arm); this.D['hand' + k].copy(frame(f, n, qa)).multiply(REST[k].hand);
     /* önkol burulmasını bileğe yaklaştır */
-    qb.copy(this.D['hand' + k]).multiply(qc.copy(this.D['fa' + k]).invert()); const pr = V(qb.x, qb.y, qb.z).dot(fo); let tw = 2 * Math.atan2(pr, qb.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; this.D['fa' + k].premultiply(qb.setFromAxisAngle(fo, clamp(tw, -1.6, 1.6) * .5));
+    qb.copy(this.D['hand' + k]).multiply(qc.copy(this.D['fa' + k]).invert()); const pr = qb.x * fo.x + qb.y * fo.y + qb.z * fo.z; let tw = 2 * Math.atan2(pr, qb.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; this.D['fa' + k].premultiply(qb.setFromAxisAngle(fo, clamp(tw, -1.6, 1.6) * .5));
   }
   /**
    * @param o {speed: m/s (ölçeklenmiş), dirX, dirZ: yerel hareket yönü, aim: 0..1, pitch, S: yaylar, dt, sight: hedefte}
@@ -217,7 +222,7 @@ export class Soldier {
   /** kadraj dışındaki asker çizilmez; gölgesi görünen alana düşüyorsa yalnızca gölgesi çizilir */
   offscreen(off, shade) { if (off != this.off) { this.off = off; for (const o of Object.values(this.mesh)) { o.layers.set(off ? OFF : 0); o.layers.enable(STAT); } } if (off && shade) for (const o of Object.values(this.mesh)) if (o.visible) o.skeleton.update(); }
   flash(v) { for (const m of this.mats.values()) m.emissive.setRGB(v, v * .55, v * .45); }
-  dispose() { for (const m of this.mats.values()) m.dispose(); for (const o of Object.values(this.mesh)) o.skeleton.dispose(); }
+  dispose() { birak(this.root); for (const m of this.mats.values()) m.dispose(); for (const o of Object.values(this.mesh)) o.skeleton.dispose(); }
 }
 onBirak(p => { for (const C of [shellCache, helmGeo, helmMat]) for (const k in C) if (k.startsWith(p)) { C[k].dispose?.(); delete C[k]; } for (const k in limbs) if (k.startsWith(p)) { limbs[k].parts.forEach(q => { q.g.dispose(); q.m.dispose(); }); delete limbs[k]; } });
 const helmGeo = {}, helmMat = {}, mw = new THREE.Matrix4();

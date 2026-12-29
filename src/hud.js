@@ -10,7 +10,7 @@ const HIT = { body: { c: '#ffffff', d: .18, s: 1 }, head: { c: '#ffd23f', d: .26
 let ht = 0, hk = HIT.body, di = 0, gap = 8;
 export function hitMarker(kind) { if (hk == HIT.kill && ht > .2 && kind != 'kill') return; hk = HIT[kind]; ht = hk.d; hit.style.color = hk.c; }
 export function damageFrom(src) { const d = dirs[di = (di + 1) % dirs.length]; d.t = 1.1; d.src = { x: src.x, z: src.z }; }
-const pop = $('pop'); let pt = 0, sum = 0;
+const msgE = $('msg'), pop = $('pop'); let pt = 0, sum = 0;
 /** öldürünce nişangâhın yanında biriken puan */
 export function scorePop(n, head) { sum = pt > 0 ? sum + n : n; pt = 1.1; pop.textContent = '+' + sum; pop.className = head ? 'head' : ''; }
 export const resetHud = () => { ht = 0; dirs.forEach(d => d.t = 0); };
@@ -56,5 +56,5 @@ export function updateHud(dt) {
     if (d.t) { const a = Math.atan2(d.src.x - camera.position.x, d.src.z - camera.position.z) - P.yaw; d.el.style.transform = `rotate(${Math.PI - a}rad)`; }
   }
   P.hurt = Math.max(0, P.hurt - dt * 2); put(hurtE, 'opacity', Math.max(P.hurt * .8, P.hp < 30 ? .4 : 0));
-  G.msgT -= dt; if (G.msgT <= 0) $('msg').style.opacity = 0;
+  G.msgT -= dt; if (G.msgT <= 0 && msgE.style.opacity != 0) msgE.style.opacity = 0;
 }

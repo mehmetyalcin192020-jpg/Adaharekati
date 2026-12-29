@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { models } from './assets.js';
 import { arm } from './state.js';
+import { birlesik } from './lod.js';
 
 /** Düşman orduları: her tür tek modelden kurulur (ek_* düğümleri teçhizat takımı ve başlık), renk: iklime göre giysi dokusu */
 const AL = { model: 'al', takim: { rusher: ['a', 'migfer'], gunner: ['b', 'migfer'], heavy: ['c', 'migfer'], boss: ['d', 'subay'] }, silah: { rusher: 'mp40', gunner: 'kar98', heavy: 'mg42', boss: 'mp40' } };
@@ -36,7 +37,7 @@ function ayir(g) {
 /** tek modelden dört tür: gövde ağı ile teçhizat takımı birleşir, başlık ayrı ağ olarak kalır */
 function kur(src, key, [tk, bas]) {
   const g = src.clone(), old = []; let govde, ek, hat; src.traverse(o => { if (!o.isSkinnedMesh) return; if (o.name == 'govde') govde = o; if (o.name == 'ek_' + tk) ek = o; if (o.name == bas || o.name == 'ek_' + bas) hat = o; });
-  const B = {}; g.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isSkinnedMesh) old.push(o); }); const geo = mergeGeometries([ayir(govde.geometry), ayir(ek.geometry)]);
+  const B = {}; g.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isSkinnedMesh) old.push(o); }); const geo = birlesik(mergeGeometries([ayir(govde.geometry), ayir(ek.geometry)]), govde.geometry, ek.geometry);
   for (const o of old) {
     const n = o.name; if (n != 'govde' && n != hat.name && /^(ek_|migfer)/.test(n)) { o.removeFromParent(); continue; }
     const m0 = src.getObjectByName(n); o.skeleton = new THREE.Skeleton(m0.skeleton.bones.map(b => B[b.name]), m0.skeleton.boneInverses); o.bindMatrix.copy(m0.bindMatrix); o.bindMatrixInverse.copy(m0.bindMatrixInverse);

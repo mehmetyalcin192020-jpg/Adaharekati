@@ -47,10 +47,12 @@ const C = new THREE.Color();
 export function particle(pos, o) {
   const p = parts[head]; head = (head + 1) % N;
   C.set(o.color ?? 0xffffff); if (!o.hdr && o.kind != 2) { C.r *= lit[0]; C.g *= lit[1]; C.b *= lit[2]; }
-  Object.assign(p, { x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, size: .1, grow: 0, a: 1, kind: 0, floor: false, stain: 0, rot: rand(0, 6), spin: rand(-1, 1) }, o, { r: C.r * (o.hdr ?? 1), gr: C.g * (o.hdr ?? 1), b: C.b * (o.hdr ?? 1) }); // hdr > 1: bloom'da parlar
+  Object.assign(p, { x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, size: .1, grow: 0, a: 1, kind: 0, floor: false, stain: 0, fy: undefined, fn: 0, rot: rand(0, 6), spin: rand(-1, 1) }, o, { r: C.r * (o.hdr ?? 1), gr: C.g * (o.hdr ?? 1), b: C.b * (o.hdr ?? 1) }); // hdr > 1: bloom'da parlar
   p.max = p.life = o.life ?? .5;
 }
 let busy = 0; // canlı parçacık yoksa ekran kartına veri gönderilmez
+/** Parçacığın altındaki zemin. Duranın zemini değişmez; havada, yerden uzak olanınki dört karede bir sorulur (o arada zemine yetişemez) */
+function altim(o, x, y, z, v) { if (x === o.fx && z === o.fz && o.fy !== undefined) return o.fy; if (o.fy !== undefined && y > o.fy + .4 + v * .07 && ++o.fn & 3) return -99; o.fn = 0; o.fx = x; o.fz = z; return o.fy = G.floorY(x, z, y); }
 function updateParticles(dt) {
   let live = 0;
   for (let i = 0; i < N; i++) {
@@ -59,7 +61,7 @@ function updateParticles(dt) {
     live++; p.life -= dt; const k = Math.exp(-p.drag * dt);
     p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; p.rot += p.spin * dt;
-    const gy = p.floor ? G.floorY(p.x, p.z, p.y) : 0; if (p.floor && p.y < gy + .02) { if (p.stain) { V.set(p.vx, 0, p.vz); drops.add(n0.set(p.x, gy, p.z), UP, p.stain * rand(.6, 1.4), V.lengthSq() > 1 ? V : null); p.life = 0; } p.y = gy + .02; p.vx = p.vy = p.vz = 0; }
+    const gy = p.floor ? altim(p, p.x, p.y, p.z, Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(p.vz)) : 0; if (p.floor && p.y < gy + .02) { if (p.stain) { V.set(p.vx, 0, p.vz); drops.add(n0.set(p.x, gy, p.z), UP, p.stain * rand(.6, 1.4), V.lengthSq() > 1 ? V : null); p.life = 0; } p.y = gy + .02; p.vx = p.vy = p.vz = 0; }
     const f = Math.max(0, p.life / p.max);
     aPos.setXYZ(i, p.x, p.y, p.z); aCol.setXYZW(i, p.r, p.gr, p.b, p.a * Math.min(1, f * 1.6)); aInfo.setXYZ(i, p.life > 0 ? p.size : 0, p.kind, p.rot);
   }
@@ -82,14 +84,14 @@ class Debris {
   }
   add(pos, vel, scale, life, color) {
     const k = this.i, e = this.items[k]; this.i = (k + 1) % this.items.length;
-    e.p.copy(pos); e.v.copy(vel); e.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); e.w.set(rand(-20, 20), rand(-20, 20), rand(-20, 20)); e.s.copy(scale); e.life = life; e.hits = 0;
+    e.p.copy(pos); e.v.copy(vel); e.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); e.w.set(rand(-20, 20), rand(-20, 20), rand(-20, 20)); e.s.copy(scale); e.life = life; e.hits = 0; e.fy = undefined; e.fn = 0;
     if (color !== undefined) { this.m.setColorAt(k, C.set(color)); this.m.instanceColor.needsUpdate = true; }
   }
   update(dt) {
     let any = false;
     this.items.forEach((e, i) => {
       if (e.life <= 0) return; any = true; e.life -= dt; e.v.y -= 11 * dt; e.p.addScaledVector(e.v, dt);
-      const gy = G.floorY(e.p.x, e.p.z, e.p.y) + .015; if (e.p.y < gy && e.v.y < 0) {
+      const gy = altim(e, e.p.x, e.p.y, e.p.z, Math.abs(e.v.x) + Math.abs(e.v.y) + Math.abs(e.v.z)) + .015; if (e.p.y < gy && e.v.y < 0) {
         e.p.y = gy; e.hits++; if (this.sound && e.hits == 1) this.sound(e.p);
         if (e.v.y > -.8) { e.v.set(0, 0, 0); e.w.set(0, 0, 0); } else { e.v.y *= -.35; e.v.x *= .5; e.v.z *= .5; e.w.multiplyScalar(.5); }
       }

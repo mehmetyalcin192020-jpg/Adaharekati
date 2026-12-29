@@ -11,6 +11,7 @@ import { sfx } from './audio.js';
 import { tazele } from './bvh.js';
 import { YolNav } from './squad.js';
 import { rand } from './utils.js';
+import { kademe, birak } from './lod.js';
 import { G, P } from './state.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, F32 = THREE.Float32BufferAttribute, A = new V3(), C = new V3(), Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), Ma = new M4(), BIR = new V3(1, 1, 1), UST = new V3(0, 1, 0), D1 = new V3();
@@ -21,12 +22,12 @@ export class Sahne {
   /** @param S hikâye  @param W dış alan  @param B bina (verilirse yerel eksenler binanınki)  @param kur (O) => { olay, adim, ... } */
   constructor(S, W, B, kur) { this.S = S; this.W = W; this.B = B; this.tanim = kur; this.ana = B ?? W; this.kur(); }
   kur() {
-    this.g = new THREE.Group(); this.sol = []; this.col = []; this.ates_ = []; this.akan = []; this.sinir = null; this.sular = []; this.t = 0; this.kendi = []; this.lambalar = []; this.agEk = null;
+    this.g = new THREE.Group(); this.sol = []; this.col = []; this.ates_ = []; this.akan = []; this.sinir = null; this.sular = []; this.t = 0; this.kendi = []; this.kad = []; this.lambalar = []; this.agEk = null;
     this.hale = halo(Array.from({ length: HALE }, () => ({ x: 0, y: -999, z: 0, hue: new THREE.Color(0), glow: 0 }))); this.hale.userData.ek = true; this.g.add(this.hale); Object.assign(this, { olay: {}, adim: [] }, this.tanim(this)); this.g.updateMatrixWorld(true); this.ana.group.add(this.g); this.basladi = false; this.S.kirli = true; if (this.agda) this.yolAgi(); /* sahnenin duran engelleri de yol ağında */ shadowDirty();
   }
   /** ilk hâline döner */
   yenile() { this.ana.group.remove(this.g); this.at(); this.kur(); this.ana.group.updateMatrixWorld(true); }
-  at() { for (const g of this.kendi) g.dispose(); this.hale.geometry.dispose(); this.hale.material.dispose(); }
+  at() { this.kad.forEach(birak); for (const g of this.kendi) g.dispose(); this.hale.geometry.dispose(); this.hale.material.dispose(); }
 
   /* ---------- yer ---------- */
   /** yol boyunca s, eksenden l uzaklıktaki nokta; y: zeminden yükseklik */
@@ -42,7 +43,7 @@ export class Sahne {
       if (!q.isMesh) return; const key = `sahne:${ad}:${+!!o.yerel}`; let mat = this.W.mats.get(key); if (!mat) { mat = q.material.clone(); mat.roughness = Math.max(mat.roughness, .55); mat.userData = { ...mat.userData, yerel: !!o.yerel, bina: ad }; if (o.renk != null) mat.color.multiply(new THREE.Color(o.renk)); dress(mat); this.W.mats.set(key, mat); }
       let geo = q.geometry; if (o.dilim != null) { geo = klon(geo); const P = geo.attributes.position, I = geo.index.array, x0 = o.dilim * 10 - 5, ix = []; for (let i = 0; i < I.length; i += 3) { const x = P.getX(I[i]); if (x > x0 && x < x0 + 10) ix.push(I[i], I[i + 1], I[i + 2]); } geo.setIndex(ix); geo.translate(-o.dilim * 10, 0, 0); { /* yalnızca bu dilimin köşeleri: ötekiler küreyi büyütmesin */ const b = new THREE.Box3(); for (const i of ix) b.expandByPoint(C.fromBufferAttribute(P, i)); geo.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } this.kendi.push(geo); }
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; if (o.kop) { m.geometry = klon(m.geometry); this.kendi.push(m.geometry); } if (o.golge !== false) casting(m); g.add(m);
-    }); this.g.add(g); return g;
+    }); this.g.add(g); this.kad.push(g); return kademe(g);
   }
   /** gorev modelindeki nesne: 0 çanta, 1 pano, 2 valf, 3 makas kolu, 4 telsiz */
   nesne(no, p, ry = 0) { return this.koy(this.model('gorev', { dilim: no, golge: !!no }), p, ry); }

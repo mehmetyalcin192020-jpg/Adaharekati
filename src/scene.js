@@ -5,7 +5,8 @@ import { LOW } from './utils.js';
 import { tex } from './assets.js';
 import { G } from './state.js';
 import { createShadow, info, STAT } from './golge.js';
-import { look } from './gorus.js';
+import { look, view } from './gorus.js';
+import { tak, cikar } from './lod.js';
 import { ORDER } from './uzakmal.js';
 import { initTextures } from './doku.js';
 
@@ -21,7 +22,7 @@ camera.rotation.order = 'YXZ'; scene.add(camera);
 
 const post = createPost(renderer, scene, camera, LOW), grade = post.grade;
 let ratio = Math.min(devicePixelRatio, LOW ? 1.25 : 1.5), scale = 1;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio * scale); renderer.setSize(w, h); post.resize(w, h, ratio * scale); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio * scale); renderer.setSize(w, h); post.resize(w, h, ratio * scale); view.h = renderer.domElement.height * (LOW ? .6 : 1.5); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 /* yalnızca Performans kipinde: kare süresi uzarsa önce çözünürlüğü, sonra parlamayı kısar. Yüksek kalitede görüntüden hiç ödün verilmez */
@@ -36,7 +37,7 @@ export function adapt(ms) {
 /** @param hurt düşük can solgunluğu 0..1  @param hit yeni yenen darbenin sarsıntısı 0..1 */
 export function render(time, hurt, hit = 0) {
   grade.time.value = time; grade.hurt.value = hurt; grade.hit.value = hit; cloud.x = time * .011; cloud.y = time * .006;
-  scene.updateMatrixWorld(); shadow.movers(); renderer.info.reset(); post.render(sunDir); info.tri = renderer.info.render.triangles; info.calls = renderer.info.render.calls;
+  scene.updateMatrixWorld(); shadow.movers(); renderer.info.reset(); tak(camera, view.h / 2 / Math.tan(camera.fov * Math.PI / 360) * camera.zoom); try { post.render(sunDir); } finally { cikar(); } info.tri = renderer.info.render.triangles; info.calls = renderer.info.render.calls;
 }
 
 /* ---------- bulut gölgeleri: bütün ışık alan malzemelerin güneş ışığını yavaşça dolaşan lekelerle kısar ---------- */
@@ -61,14 +62,14 @@ sun.castShadow = true; sun.shadow.mapSize.setScalar(LOW ? 1690 : 3328);
 Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 170 });
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
 export const sunDir = new THREE.Vector3(0, 1, 0), sunColor = new THREE.Color();
-const shadow = createShadow(renderer, scene, camera, sun, SH, KAY, () => still);
+export const shadow = createShadow(renderer, scene, camera, sun, SH, KAY, () => still);
 /** durağan gölge verenlerden biri değişti (tüp patladı, mekân kuruldu) */
 export const shadowDirty = () => shadow.touch();
 export const casting = m => { m.castShadow = true; m.layers.enable(STAT); return m; };
 /** gölge alanı oyuncuyu izler */
 export function followSun() {
   const k = (SH - KAY) * .55, W = G.story?.W, y = camera.rotation.y; if (still) return;
-  shadow.follow(sunDir, -Math.sin(y) * k, -Math.cos(y) * k, W ? camera.position.y - 1.7 : 0, W ? G.story.casters : G.casters, W ? G.story.gruplar : G.world ? [G.world] : []);
+  shadow.follow(sunDir, -Math.sin(y) * k, -Math.cos(y) * k, W ? camera.position.y - 1.7 : 0, W ? G.story.casters : G.casters, W ? G.story.gruplar : G.world ? [G.world] : [], !!W && G.story.oynak);
 }
 export { look };
 
@@ -90,6 +91,8 @@ const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(); 
 const envGround = new THREE.Mesh(new THREE.CircleGeometry(90, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false })); envGround.position.y = -5;
 envScene.add(new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), skyMat), envGround);
 
+/* Çevre haritası üreticisi her kurulumda bir arka plan malzemesi açıp atar, gölgelendiricisi de her seferinde yeniden derlenirdi. Aynısını kullanan bu kutu bir kez çizilir ve durur: program bellekte kalır */
+let arkaP; function arkaTut() { if (arkaP) return; arkaP = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })); const t = new THREE.WebGLRenderTarget(1, 1), e = renderer.getRenderTarget(); renderer.setRenderTarget(t); renderer.render(arkaP, camera); renderer.setRenderTarget(e); t.dispose(); }
 /** Bölümün gökyüzünü, güneşini, sisini ve renk düzenini kurar */
 export function setMood(i, L) {
   const el = L.el * Math.PI / 180, az = L.az * Math.PI / 180; sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
@@ -97,7 +100,7 @@ export function setMood(i, L) {
   sun.color.set(L.sun); sun.intensity = L.int; sunColor.copy(sun.color); hemi.intensity = L.hemi; hemi.color.setRGB(...L.hemiC); hemi.groundColor.set(L.sand);
   scene.fog = new THREE.Fog(new THREE.Color().setRGB(...L.haze), ...L.fog);
   /* çevre haritasında güneş diski yok: onu yönlü ışık veriyor */
-  const d = skyU.disc.value; skyU.disc.value = 0; skyU.gain.value = L.skyGain * L.env; envGround.material.color.set(L.sand).multiplyScalar(L.bounce); envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 200); skyU.disc.value = d; skyU.gain.value = L.skyGain;
+  arkaTut(); const d = skyU.disc.value; skyU.disc.value = 0; skyU.gain.value = L.skyGain * L.env; envGround.material.color.set(L.sand).multiplyScalar(L.bounce); envRT?.dispose(); envRT = pmrem.fromScene(envScene, .02, .1, 200); skyU.disc.value = d; skyU.gain.value = L.skyGain;
   scene.environment = envRT.texture; shadow.touch();
   cloud.z = L.cloud; const g = grade; g.exposure.value = L.exp; g.lift.value.set(...L.lift); g.gain.value.set(...L.gain); g.sat.value = L.sat; g.con.value = L.con; g.vig.value = L.vig; post.bloom.strength = L.bloom; post.rayC.set(L.sun).multiplyScalar(L.rays);
 }

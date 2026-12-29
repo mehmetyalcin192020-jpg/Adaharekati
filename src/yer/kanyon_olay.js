@@ -6,9 +6,12 @@ import { G, P } from '../state.js';
 import { camera, shadowDirty } from '../scene.js';
 import { sfx } from '../audio.js';
 import { msg, hurt } from '../game.js';
+import { dress } from '../world.js';
 import { particle } from '../effects.js';
 import { rand, clamp } from '../utils.js';
 import { yum, kayit, bos, yolBos, nesne2, koy3, koy4, dizi, esya, kablo, sarsinti, yolArac, topAt } from './ortak_olay.js';
+/** kömürleşmiş kopya. clone() gölgelendirici ekini taşımaz: dress olmadan oyunun ortasında yeni program derlenir ve kir, ıslaklık kaybolur */
+const yanik = (O, m) => { const y = m.clone(); y.color.multiplyScalar(.35); O.kendi.push(y); return dress(y); };
 
 const V3 = THREE.Vector3, PI = Math.PI, A = new V3(), C = new V3(), KUM = 0xb09468;
 const nerede = O => O.W.path.project(camera.position.x, camera.position.z, O.S.s, {});
@@ -27,7 +30,7 @@ function agiz(O) {
       an: [...[1.2, 2.6, 4, 5.4, 7].map((t, i) => [t, () => { const q = tk[i % 2]; if (!q.g.visible) return; const n = A.set(0, 1.95, 4.4).applyMatrix4(q.g.matrixWorld).clone(), h = O.yol(q.s - rand(26, 44), (i % 2 ? 1 : -1) * rand(8, 12), .3); topAt(O, n, h, 1.3, { hasar: 40, r: 3 }); O.toz(h, 8, 1.4, KUM); }]),
         [T1, () => { const p = O.yol(S1 - 2, -1.4, .3); O.patla(p, 2.3); O.toz(p, 22, 2, KUM); O.kivilcim(p, 40, 12); O.sars(p, 1.6); sfx.carpma(p); sira[0].g.visible = sira[1].g.visible = false; msg('Öndeki tank mayına bastı!', 2.6); }], [T1 + 1.6, () => { const p = O.yol(S1, -1.4, 2); O.patla(p, 1.7); O.ates(p, { k: 1.8, r: 1.1, duman: 2.6 }); }], [19.4, () => msg('Ötekiler enkazın yanından geçti: geçit yarıldı!', 3.4)]],
       kare: (t, dt) => { poz(t, dt); if (dt && (aT -= dt) < 0) { aT = rand(.9, 1.8); const p = O.yol(rand(80, 200), (Math.random() < .5 ? -1 : 1) * rand(10, 20), .3); O.patla(p, .9); O.toz(p, 5, 1.2, KUM); } },
-      son: hemen => { poz(26, 0); tk[1].g.visible = false; tk[1].c.y1 = -99; for (const q of tk[1].m) O.kaldir(O.sol, q); sira[0].g.visible = sira[1].g.visible = false; tk[0].g.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); O.kendi.push(m.material); m.material.color.multiplyScalar(.35); }); if (hemen) O.ates(O.yol(S1, -1.4, 2), { k: 1.8, r: 1.1, duman: 2.6 }); O.yolAgi(); shadowDirty(); if (!hemen) msg('Peşlerinden piyade geliyor: köy evine çekil', 3); } } },
+      son: hemen => { poz(26, 0); tk[1].g.visible = false; tk[1].c.y1 = -99; for (const q of tk[1].m) O.kaldir(O.sol, q); sira[0].g.visible = sira[1].g.visible = false; tk[0].g.traverse(m => { if (!m.isMesh) return; m.material = yanik(O, m.material); }); if (hemen) O.ates(O.yol(S1, -1.4, 2), { k: 1.8, r: 1.1, duman: 2.6 }); O.yolAgi(); shadowDirty(); if (!hemen) msg('Peşlerinden piyade geliyor: köy evine çekil', 3); } } },
     adim: [
       { t: 'isle', ad: 'Mayınları yola saç', duyur: 'Gömecek kazma da vakit de yok: üç sıra mayını yola saç', yazi: 'Mayınları dök', tut: 1.7, nokta: sira.map(q => ({ p: q.p, r: 2.4, dy: .7, yap: () => { q.g.visible = true; } })) },
       { t: 'isle', ad: 'Fransız toplarını kullanılmaz hâle getir', duyur: 'Fransız bataryasının cephanesi bitti: iki 75’liği düşmana bırakma', yazi: 'Kamayı sök', tut: 2, kayit: kayit(O, MS + 14, 3), nokta: tp.map(q => ({ p: q.p, r: 2.5, dy: 1.2, yap: hemen => { if (!hemen) { O.patla(q.k, .5); O.kivilcim(q.k, 26, 7); } O.ates(q.k, { k: .35, r: .1, hiz: .5, duman: 1.6 }); } })) },
@@ -100,7 +103,7 @@ function vadi(O) {
   const TS = 104, tp = yolBos(O, TS, 6), tel = koy3(O, 4, O.yol(TS + .6, 7), O.aci(TS) + .4, [.3, .3, .4]); void tel; const drb = koy3(O, 6, O.yol(TS + 2.4, 5.4), O.aci(TS) + PI, [.2, .2, 1.2]); void drb;
   const tk = [[-2.4, S0 - 2, 0], [2.2, 166, 1.8], [-4.4, 176, 3.4]].map(([l, s1, g]) => { const t = yolArac(O, 'panzer4', { s: 232 }); t.git(232, l); t.g.visible = false; t.c.y1 = -99; return { t, l, s1, g, y: false }; }), T1 = 8.6, Tk = 11.4; let kT = 0; O.sinir = null;
   const poz = (t, dt) => { for (const q of tk) { const u = clamp((t - q.g) / T1, 0, 1), s = 232 - (232 - q.s1) * (1 - (1 - u) * (1 - u) * .35 - .65 * (1 - u)); q.t.git(s, q.l + Math.sin(u * 5) * .6 * (1 - u), q.y ? .2 : 0, !q.y && u > 0 && u < 1 ? dt : 0); if (q.y) { q.t.g.rotation.z = .07; q.t.g.updateMatrixWorld(true); } } };
-  const yak = (q, hemen) => { q.y = true; const p = A.copy(q.t.g.position).setY(q.t.g.position.y + 1.6).clone(); if (!hemen) { O.patla(p, 2); O.kivilcim(p, 40, 11); O.toz(p, 14, 1.8, KUM); O.sars(p, 1); } O.ates(p, { k: 1.7, r: 1, duman: 2.6 }); q.t.g.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); O.kendi.push(m.material); m.material.color.multiplyScalar(.35); }); };
+  const yak = (q, hemen) => { q.y = true; const p = A.copy(q.t.g.position).setY(q.t.g.position.y + 1.6).clone(); if (!hemen) { O.patla(p, 2); O.kivilcim(p, 40, 11); O.toz(p, 14, 1.8, KUM); O.sars(p, 1); } O.ates(p, { k: 1.7, r: 1, duman: 2.6 }); q.t.g.traverse(m => { if (!m.isMesh) return; m.material = yanik(O, m.material); }); };
   return {
     olay: { baraj: { sure: Tk + ym.sure + .6, bas: hemen => { for (const q of tk) q.t.g.visible = true; O.sinir = S0 - 16; if (!hemen) { sfx.mors(); msg('“Kırk sekiz top hazır. Ateş!”', 3); } },
       an: [...Array.from({ length: 16 }, (_, i) => [2.6 + i * .52, () => { const p = O.yol(S0 + rand(-4, 60), rand(-13, 13), .3); O.iz(A.copy(p).add(C.set(-40, 90, 60)).clone(), p, 0xffd8a0, 330); O.patla(p, 1.4); O.toz(p, 9, 1.6, KUM); }]), [7.2, () => yak(tk[2])], [9.2, () => yak(tk[1])],

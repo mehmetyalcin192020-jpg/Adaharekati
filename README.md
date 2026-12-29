@@ -16,9 +16,10 @@
 | `src/tactics.js` | Düşman taktiği: siper seçme, saklanma, seri atış, yer değiştirme, bombadan kaçma (ada ve hikâye ortak) |
 | `src/bvh.js` | Hızlı ışın: görüş (`blocked`) ve ilk çarpma (`cast`); ağaçlar yüklemede kurulur (`prime`) |
 | `src/gorus.js` | Kadraj ve ufuk sınaması: ekranda görünmeyen örnekler çizilmez |
-| `src/golge.js` | Güneş gölgesi: durağan gölgeler saklanır, her karede yalnızca hareketliler eklenir |
+| `src/golge.js` | Güneş gölgesi: durağan gölgeler saklanır, her karede yalnızca hareketliler eklenir. Oyuncu ilerleyince ya da dönünce saklanan gölge kaydırılır, yalnızca yeni açılan şerit çizilir |
 | `src/doku.js` | Dokuları ekran kartında sıkıştırır (renk ASTC 4×4, 4K yüzey rengi ve pürüz 6×6, yaprak saydamlıklı ASTC, kabartma EAC), ana bellekteki kopyayı siler |
 | `src/isinma.js`, `src/fps.js` | Yükleme sonunda gizli ısınma çizimi; menüden açılan FPS göstergesi |
+| `src/olcum.js` | Menüdeki "Hız ölçümü": beş ağır yeri kendiliğinden gezer, kare sürelerini tabloda gösterir, sonucu paylaşır |
 | `src/grenade.js` | El bombası: atış, sekme, fitil (`G` tuşu, dokunmatikte BOMBA) |
 | `src/tubes.js` | Patlayan gaz tüpleri: yerleşim, hasar, zincirleme |
 | `src/character.js` | İskeletli asker: hareket klipleri, silah tutuşu, yaralar, miğfer, fizikle düşüş |
@@ -33,7 +34,7 @@
 | `src/places.js`, `src/yer/*.js` | On mekân: ışık, bölgeler ve yerleşim (mekân başına bir dosya) |
 | `src/world.js`, `src/path.js` | Çizgisel mekân motoru: yol eğrisi, koridor, arazi, engeller, lambalar |
 | `src/kit.js`, `src/yan.js` | Yapı parçaları ve siperler (`K.siperler`, `K.torba`, `K.bina`…); yolun yan kesitleri |
-| `src/lod.js`, `src/sade.js` | Uzaktaki nesnelerin sade kopyaları: yapraklar önce düzleştirilir, sonra seyrelir (`ahead`: yüklerken önceden hesaplatır) |
+| `src/lod.js`, `src/sade.js` | Uzaktaki nesnelerin sade hâlleri. Modellerde dosyada hazır gelir ve fark altıda bir pikselin altına inince geçilir; yapraklar önce düzleştirilir, sonra seyrelir (`ahead`: yüklerken önceden hesaplatır) |
 | `src/uzakmal.js` | Bitkilerin uzaklık basamakları, uzak yaprakların hafif malzemesi, çizim sırası |
 | `src/input.js` | Klavye-fare, dokunmatik ve iPad klavye + trackpad (kilitsiz imleçle bakış) |
 | `src/state.js`, `src/utils.js` | Ortak durum ve yardımcılar |
@@ -70,6 +71,7 @@ Betikler `blender/` klasöründe, hepsi `pip install bpy` ister:
 - `isik.py`: binaların lamba, gök ve seken ışığı. Geniş yüzeyler `bn<no>.gltf.json` içindeki ışık haritasından, küçük parçalar köşe verisinden okur; gölgelendirici `src/world.js` içindeki `ISIK`.
 - `sikistir.py`: model dosyalarını kayıpsız sıkıştırır. Yeni model eklenince çalıştırılır.
 - `paket.py`: model dosyalarındaki ağ verisini metin olarak saklar ve silahları ordu başına tek dosyada toplar; indirme küçülür, veri aynı kalır. Açan taraf `src/isci.js`. `sikistir.py` adımından sonra çalıştırılır.
+- `basamak.mjs`, `basamak_olc.mjs`, `sirala.mjs`: modellerin uzaktan görünen sade hâllerini kurar, hangi uzaklıkta fark edilmediğini görüntüyle ölçer, sonucu model dosyasına yazar ve üçgenleri ekran kartının sevdiği sıraya dizer. Yeni model eklenince `sikistir.py` ile `paket.py` arasında çalıştırılır; komutlar dosyaların başındadır. Ek olarak `meshoptimizer` paketi gerekir.
 - `yuzey4.py`: yakından görülen yüzeylerin 4096'lık renk ve kabartmaları (`*4.webp`). Tonu oyundaki 2K dokudan, ince ayrıntıyı 4K aslından alır. `ayrinti.py`: duvar ve zeminde yakından beliren tane dokusu.
 - `yuzeyler.py`, `egrelti.py`: önceki sürümün doku betikleri.
 
@@ -115,6 +117,17 @@ Yeni mekân: `src/yer/` içine bir dosya ekle (`zones`: bölgeler, `build`: her 
 - Performans kipi 4K dosyaları ve ayrıntı dokusunu indirmez, sınırı 1024'tür.
 - Adaların dokuları hikâyede ekran kartından atılır (`uyut`), adalara dönünce geri yüklenir (`uyandir`). Adada yalnızca oynanan adanın gökyüzü bellekte durur; sıradaki, menü açıkken yüklenir (`gokyuzu`, `gokHazirla`). Bir mekânda da görülen ada dokuları `src/yer/kullanim.js` sonundaki `ada` listesindedir; mekâna yeni bitki ya da kaya eklenirse liste de güncellenmeli.
 - `src/world.js` içindeki `duzUV`, dokusu bir yönde 1,8 kattan çok uzayan üçgenlere metre ölçüsünde yeni doku yeri verir.
+
+### Hız
+
+Görüntüyü değiştirmeden işi azaltan kurallar; yeni kod yazarken bozulmamalı:
+
+- Oyun sırasında gölgelendirici derlenmez. Yeni malzeme türleri `src/isinma.js` içindeki `warm` sırasında bir kez çizilmeli; sahnedeki ışık sayısı oyunda değişmemeli (ışık gizlemek yerine gücü sıfırlanır), yoksa bütün malzemeler yeniden derlenir.
+- Durağan bir nesne yer değiştirir, eklenir ya da kalkarsa `shadowDirty()` çağrılır; bir olay sürerken gölge zaten bütünüyle yenilenir (`story.oynak`).
+- `O.model(...)` ile konan olay nesneleri uzaklık basamaklarını kendiliğinden kullanır (`kademe`). Ağ kopyalanıp ölçeklenirse `userData.bas` içindeki ölçüler de çarpılmalı, silinirse nesne her uzaklıkta tam ağla çizilir.
+- Malzeme `clone()` ile çoğaltılırsa `dress` yeniden çağrılmalı: kopya gölgelendirici ekini taşımaz, hem farklı görünür hem de oyunun ortasında derlenir.
+- Her karede çalışan kodda yeni vektör ya da dizi açılmaz.
+- Sonucu görmek için ana menü > "Hız ölçümü".
 
 ### Tanıtım videoları
 

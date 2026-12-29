@@ -1,6 +1,7 @@
 /* Birinci şahıs silahı: model, duruş, geri tepme, şarjör değiştirme, namlu alevi */
 import * as THREE from 'three';
 import { ORDER } from './uzakmal.js';
+import { kademe, birak } from './lod.js';
 import { models, part } from './assets.js';
 import { camera } from './scene.js';
 import { G, GUNS, P, SILAH, SWAP } from './state.js';
@@ -32,18 +33,19 @@ let pumpT = 0, pumpD = PUMP, feed = 0, hand = -1, open = 0; const HL = new THREE
 const PALM = new THREE.Vector3(-.03, -.045, -.27), HR = new THREE.Euler(), HV = new THREE.Vector3(); // sol avucun ortası: bomba burada durur, el bunun çevresinde döner
 
 /* ---------- modeller: silahlar ve onları kavrayan eller ---------- */
+const YAKIN = .2; // elin ve silahın göze en yakın durduğu yer (m): sade ağ bu uzaklıkta bile ayırt edilmez
 const solid = o => o.traverse(m => { if (m.isMesh) { m.frustumCulled = false; m.receiveShadow = false; m.castShadow = false; if (!m.material.transparent) m.renderOrder = ORDER.gun; } });
 /** silahı hareketli parçalarıyla kurar */
 function mount(ad, root = models[ad]) {
-  if (RIG[ad]?.root == root) return RIG[ad]; unmount(ad); body.add(root); if (root.userData.rig) return RIG[ad] = root.userData.rig; const H = HOLD[ad], find = n => root.getObjectByName(n), q = RIG[ad] = root.userData.rig = { ad, root, H, g: SILAH[ad] }; solid(root); root.visible = false;
+  if (RIG[ad]?.root == root) return RIG[ad]; unmount(ad); body.add(root); if (root.userData.rig) return RIG[ad] = root.userData.rig; const H = HOLD[ad], find = n => root.getObjectByName(n), q = RIG[ad] = root.userData.rig = { ad, root, H, g: SILAH[ad] }; solid(root); kademe(root, YAKIN); root.visible = false;
   root.traverse(m => { if (m.isMesh) { m.material.envMapIntensity = 1.15; if (ad == 'akm') m.material.roughness = .95; } });
   const pivot = (o, at) => { const g = new THREE.Group(); g.position.copy(at); o.position.sub(at); g.add(o); root.add(g); return g; };
   if (find('sarjor')) q.mag = pivot(find('sarjor'), H.at); q.breech = find('surgu'); if (find('pompa')) q.slide = q.g.surgu ? pivot(find('pompa'), V3(0, NY, 0)) : find('pompa');
   const f = find('fisek') ?? (q.g.tek ? models.pompali.userData.rig.round.clone() : null); if (f) { f.position.set(-.008, -.010, -.305); if (q.g.tarak) f.quaternion.setFromEuler(KAVRA).invert(); else f.rotation.set(-.25, .1, .1); f.visible = false; q.round = f; f.traverse(m => { if (m.isMesh) m.renderOrder = ORDER.gun; }); }
   return q;
 }
-function unmount(ad) { const q = RIG[ad]; if (!q) return; q.root.removeFromParent(); q.round?.removeFromParent(); delete RIG[ad]; if (rig == q) { rig = null; hand = -1; } }
-function hands(h) { handR?.clear(); if (kol) kol.removeFromParent(); kol = h.getObjectByName('sol') ?? h.userData.sol; h.userData.sol = kol; const r = h.userData.sag ??= h.getObjectByName('sag'); solid(r); solid(kol); handR.add(r); handL.add(kol); }
+function unmount(ad) { const q = RIG[ad]; if (!q) return; birak(q.root); q.root.removeFromParent(); q.round?.removeFromParent(); delete RIG[ad]; if (rig == q) { rig = null; hand = -1; } }
+function hands(h) { for (const c of handR?.children ?? []) birak(c); handR?.clear(); if (kol) { birak(kol); kol.removeFromParent(); } kol = h.getObjectByName('sol') ?? h.userData.sol; h.userData.sol = kol; const r = h.userData.sag ??= h.getObjectByName('sag'); solid(r); solid(kol); kademe(r, YAKIN); kademe(kol, YAKIN); handR.add(r); handL.add(kol); }
 let kol, mk = '';
 export function loadGun() {
   handL = new THREE.Group(); handR = new THREE.Group(); body.add(handL, handR); hands(models.eller); mk = 'eller';

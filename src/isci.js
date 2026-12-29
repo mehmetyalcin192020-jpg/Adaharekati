@@ -10,6 +10,9 @@ async function get(url) { const r = await fetch(url); if (!r.ok) throw Error(url
 export function ac(z, { kod, byteLength }) {
   const buf = new ArrayBuffer(byteLength), U = new Uint8Array(buf); let p = 0;
   for (const [t, o, n, c, w, lo, k] of kod) {
+    if (t == 'u') { // üçgen listesi (blender/sirala.mjs): lo yeni köşe sayısı, k farkların bayt sayısı
+      const A = w == 2 ? new Uint16Array(buf, o, n) : new Uint32Array(buf, o, n), F = new Uint32Array(16); let h = 0, d = p + n, a = 0; for (let i = 0; i < n; i++) { const q = z[p + i]; if (q < 16) { A[i] = F[h - 1 - q & 15]; continue; } let v = z[d] | z[d + lo] << 8; if (k == 3) v |= z[d + 2 * lo] << 16; d++; a += v >>> 1 ^ -(v & 1); A[i] = F[h] = a; h = h + 1 & 15; } p += n + lo * k; continue;
+    }
     if (t == 'f') { for (let q = 0; q < c; q++) for (let r = 0; r < w; r++) for (let i = 0, d = o + q * w + r, s = w * c; i < n; i++, d += s) U[d] = z[p++]; continue; }
     const A = t == 'q' ? new Float32Array(buf, o, n * c) : w == 1 ? new Uint8Array(buf, o, n * c) : w == 2 ? new Uint16Array(buf, o, n * c) : new Uint32Array(buf, o, n * c);
     for (let q = 0; q < c; q++, p += n * w) for (let i = 0, a = 0; i < n; i++) {
@@ -20,7 +23,7 @@ export function ac(z, { kod, byteLength }) {
   return U;
 }
 export function toGLB(j) {
-  const B = j.buffers[0], bin = B.e ? ac(unzlibSync(metin(B.e, B.n)), B) : B.d ? ac(unzlibSync(bytes(B.d)), B) : B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; delete B.d; delete B.e; delete B.n; delete B.kod; j.buffers[0].byteLength = bin.length;
+  const B = j.buffers[0], bin = B.e ? ac(unzlibSync(metin(B.e, B.n)), B) : B.d ? ac(unzlibSync(bytes(B.d)), B) : B.z ? unzlibSync(bytes(B.z)) : bytes(B.uri.split(',')[1]); delete B.uri; delete B.z; delete B.d; delete B.e; delete B.n; delete B.kod; delete B.sira; j.buffers[0].byteLength = bin.length;
   const tx = new TextEncoder().encode(JSON.stringify(j)), a = tx.length + 3 & ~3, b = bin.length + 3 & ~3, out = new Uint8Array(28 + a + b), v = new DataView(out.buffer);
   v.setUint32(0, 0x46546C67, true); v.setUint32(4, 2, true); v.setUint32(8, out.length, true);
   v.setUint32(12, a, true); v.setUint32(16, 0x4E4F534A, true); out.fill(32, 20, 20 + a); out.set(tx, 20);
