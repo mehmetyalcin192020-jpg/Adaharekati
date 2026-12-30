@@ -1,7 +1,7 @@
 /* Isınma: oyunda görünebilecek her şey menü arkasında bir kez gerçekten çizilir. Gölgelendiriciler ve ekran kartı durumları yüklemede hazırlanır; ilk ateşte, ilk düşmanda, ilk patlamada takılma olmaz */
 import * as THREE from 'three';
 import { G, P } from './state.js';
-import { scene, camera, render, followSun, shadowDirty, renderer } from './scene.js';
+import { scene, camera, render, followSun, shadowDirty, renderer, ayna } from './scene.js';
 import { updateTiers } from './island.js';
 import { Soldier } from './character.js';
 import { KILIK } from './donem.js';
@@ -18,7 +18,10 @@ function actors() {
 /** gölge malzemesinin bütün türleri (düz, örnekli, renkli örnekli x üç yüz yönü; son ikisi delikli tel örgü): boş üçgenler, görünmez ama derletir */
 const turler = new THREE.Group(), delik = new THREE.DataTexture(new Uint8Array(4), 1, 1); delik.needsUpdate = true; for (let i = 0; i < 11; i++) { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), m = new THREE.MeshBasicMaterial({ side: i < 9 ? i % 3 : THREE.DoubleSide, colorWrite: false, depthWrite: false, ...i > 8 && { alphaMap: delik, alphaTest: .3 } }), o = i < 3 ? new THREE.Mesh(g, m) : new THREE.InstancedMesh(g, m, 1); if (i > 2) o.setMatrixAt(0, new THREE.Matrix4()); if (i > 5 && i < 10) o.setColorAt(0, new THREE.Color()); o.castShadow = true; o.layers.set(OFF); /* yalnızca gölgede çizilir: ekran için boşuna program derletmez */ turler.add(o); }
 const draw = () => { camera.updateMatrixWorld(); followSun(); render(G.time, 0, 0); };
-export function warm() {
+/** bu mekânda deniz ya da su birikintisi yansıtılıyor mu */
+export const yansir = (W, L) => !!W?.deniz || L?.ground?.puddle > 0;
+export function warm() { ayna.isin = !G.story || yansir(G.story.W, G.story.L); try { isit(); } finally { ayna.isin = null; } }
+function isit() {
   precompile(bosluk); // ilk karede gölge, ışıklar sayılmadan çizilir ve başka anahtarla derlenir: ışık durumu önceden kurulur
   const W = G.story?.W, p = camera.position.clone(), yaw = camera.rotation.y, back = [];
   if (W) { // yol boyunca duraklar: her bölgenin malzemeleri

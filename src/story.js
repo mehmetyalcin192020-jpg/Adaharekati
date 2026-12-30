@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { $, clamp } from './utils.js';
 import { G, NADES, P, fullMags } from './state.js';
-import { scene, camera, renderer, setMood, shadowDirty, LOW } from './scene.js';
+import { scene, camera, renderer, setMood, shadowDirty, LOW, ayna } from './scene.js';
 import { loadPack, dropPack, prefetch, models, uyut, uyandir, adaEksik, adaIcin } from './assets.js';
 import { tanit, tanitimDurum } from './tanitim.js';
 import { setLit } from './effects.js';
 import { setSeaWorld, followSea, denizYuzu } from './sea.js';
+import { collide } from './enemies.js';
 import { dropIsland } from './island.js';
 import { placeTubes } from './tubes.js';
 import { Path } from './path.js';
@@ -15,7 +16,7 @@ import { makeKit } from './kit.js';
 import { PLACES } from './places.js';
 import { audio, sfx } from './audio.js';
 import { cast } from './bvh.js';
-import { warm, precompile, derlendi, sabitle } from './isinma.js';
+import { warm, precompile, derlendi, sabitle, yansir } from './isinma.js';
 import { clearActors, msg, play, showMenu, cover, menuInfo } from './game.js';
 import { kusan, packOf, adaKiligi } from './donem.js';
 import kullanim, { ada } from './yer/kullanim.js';
@@ -98,7 +99,7 @@ class Story {
   /** yeni ağlar yerin altında birer kez çizilir: oyuncu kapıyı açınca takılma olmaz */
   *isit({ W, B }) {
     for (const G2 of [W.group, B.group]) { G2.position.y = -900; G2.updateMatrixWorld(true); const l = [], gizli = []; G2.traverse(o => { if (o == G2) return; if (o.isMesh || o.isPoints) { l.push([o, o.visible, o.frustumCulled, o.count]); o.visible = false; } else if (!o.visible && !o.isLight) { gizli.push(o); o.visible = true; /* olayı bekleyen araçlar da hazırlansın */ } }); scene.add(G2); G2.visible = true; for (const [o] of l) { precompile(o); yield; } const t = performance.now(); while (performance.now() - t < 6000 && !derlendi()) yield 'kare';
-      for (let i = 0; i < l.length; i += 5) { const a = l.slice(i, i + 5); for (const [o] of a) { o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; } yield 'kare'; for (const [o, , f, c] of a) { o.visible = false; o.frustumCulled = f; if (c !== undefined) o.count = c; } } for (const [o, v] of l) o.visible = v; for (const o of gizli) o.visible = false; G2.visible = false; }
+      for (let i = 0; i < l.length; i += 5) { const a = l.slice(i, i + 5); for (const [o] of a) { o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; } ayna.isin = yansir(W, this.L) ? G2 : null; yield 'kare'; ayna.isin = null; for (const [o, , f, c] of a) { o.visible = false; o.frustumCulled = f; if (c !== undefined) o.count = c; } } for (const [o, v] of l) o.visible = v; for (const o of gizli) o.visible = false; G2.visible = false; }
   }
   /** Sonraki bölge gösterilir: oyuncu çıkışa bakmıyorken */
   degis() { const { W, B } = this.sonra; this.W.kesik = true; this.W.last = null; this.al({ W, B }); this.sonra.gorunur = true; }
@@ -185,18 +186,22 @@ class Story {
   bitti() { const i = this.L.id; done[i] = 1; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} showMenu('bitti', 'MEKÂN TAMAMLANDI', this.L.son_yazi ? `${this.L.son_yazi} ${i < PLACES.length - 1 ? `Sıradaki: ${PLACES[i + 1].name}.` : ''}` : i < PLACES.length - 1 ? `Altı bölge de temizlendi. Sıradaki: ${PLACES[i + 1].name}.` : 'Son mekânı da temizledin.', i < PLACES.length - 1 ? 'Sonraki mekân' : 'Mekânlar'); }
 
   /** bulunulan bölgenin görev zincirini kurar; kayıt noktası varsa oradan */
-  zincirKur() { const O = this.sahne, i = this.kayit?.sira == this.sira ? this.kayit.i : 0; if (!i) this.kayit = null; this.egim = 0; if (O?.basladi) O.yenile(); this.zincir = O?.adim.length ? new Zincir(this, O, i) : null; }
+  zincirKur() { const O = this.sahne, i = this.kayit?.sira == this.sira ? this.kayit.i : 0; if (!i) this.kayit = null; this.egim = 0; if (O?.basladi) O.yenile(); P.isle = false; this.zincir = O?.adim.length ? new Zincir(this, O, i) : null; }
   /** son bölge bitti: varsa kapanış filmi, sonra tamamlandı ekranı */
   sonuc() { if (!this.L.film || this.film) { this.bitti(); return; } this.sil(true); this.film = this.L.film(this, () => { this.film?.at(); this.film = null; this.bitti(); }); }
   /** oyuncuyu bölgenin başına (ya da kayıt noktasına) koyar, düşmanları yeniden dizer */
   basa(ilk) {
     if (ilk) this.kayit = null; this.zincirKur(); const kn = this.kayit?.yer; this.sil(true); const W = this.W, B = this.B, g = B.kapi.giris; let x, z, y, a; if (this.icerde) { const p = B.world(g.lx, g.lz - g.t0 - 1.1); x = p.x; z = p.z; y = B.kot(x, z, g.y); a = B.a; } else { const s = this.sira ? 1.6 : 3, [e0, e1] = W.lim(s), p = W.path.at(s, clamp(0, e0 + 1, e1 - 1), {}); x = p.x; z = p.z; y = W.floor(x, z); a = p.a; this.ic = null; } if (kn) { x = kn.x; z = kn.z; a = kn.a ?? a; y = this.icerde ? B.kot(x, z, kn.y) : W.floor(x, z); }
     Object.assign(P, { hp: 100, mags: fullMags(), swap: 0, rack: false, reload: 0, yaw: a, pitch: 0, vy: 0, air: false, ground: 0, jet: 0, jetUsed: false, taps: 0, tapAt: -9, nades: Math.max(ilk ? NADES.max : P.nades, NADES.start), toss: 0, duck: 0, low: false, y: y + 1.7 });
-    this.acik = false; g.git(0, true); g.isik(false); if (!this.icerde || !this.sonra) { B.kapi.cikis.git(0, true); B.kapi.cikis.isik(false); } this.squad.reset(); if (kn && !this.icerde) this.squad.gec(W.path.project(x, z, kn.s ?? 0, {}).s); this.yN = null; this.basla = true; camera.position.set(x, P.y, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); this.s = this.icerde ? W.len + 2 : kn?.s ?? 1.6; W.last = null; W.last = { s: this.s, w: -99, x: 0, z: 0, yaw: 0 }; this.kirli = true; this.update(0);
+    this.acik = false; g.git(0, true); g.isik(false); if (!this.icerde || !this.sonra) { B.kapi.cikis.git(0, true); B.kapi.cikis.isik(false); } this.squad.reset(); if (kn && !this.icerde) this.squad.gec(W.path.project(x, z, kn.s ?? 0, {}).s); this.yN = null; this.basla = true; camera.position.set(x, P.y, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); this.s = this.icerde ? W.len + 2 : kn?.s ?? 1.6; W.last = null; W.last = { s: this.s, w: -99, x: 0, z: 0, yaw: 0 }; this.kirli = true; this.update(0); const d = this.acikYon(camera.position, a, y); if (d) { P.yaw = a + d; camera.rotation.set(0, P.yaw, 0); camera.updateMatrixWorld(); }
   }
-  dispose() { this.film?.at(); this.film = null; for (const O of this.sahneler) O.at(); this.no = null; for (const [g] of this.isler) g.return?.(); this.isler = []; if (this.sonra && !this.sonra.gorunur) { this.sonra.W.dispose(); this.sonra.B.dispose(); } for (const W of this.Ws) W.dispose(); for (const B of this.Bs) B.dispose(); for (const m of this.ortak.values()) m.dispose(); this.ortak.clear(); this.Ws = []; this.Bs = []; }
+  /** Doğulan yerde önü kapalıysa (duvar, olayın bıraktığı enkaz) en yakın açık yöne ne kadar dönmeli: ileri basınca karakter yerinde kalmasın */
+  acikYon(o, a, feet) {
+    let en = 0, eu = 0; for (const d of YON) { const x = -Math.sin(a + d), z = -Math.cos(a + d); A.copy(o); for (let i = 0; i < 12; i++) { A.x += x * .2; A.z += z * .2; collide(A, .45, feet, .25); } const u = (A.x - o.x) * x + (A.z - o.z) * z; if (u > 2) return d; if (u > eu + .3) { eu = u; en = d; } } return en;
+  }
+  dispose() { ayna.isin = null; this.film?.at(); this.film = null; for (const O of this.sahneler) O.at(); this.no = null; for (const [g] of this.isler) g.return?.(); this.isler = []; if (this.sonra && !this.sonra.gorunur) { this.sonra.W.dispose(); this.sonra.B.dispose(); } for (const W of this.Ws) W.dispose(); for (const B of this.Bs) B.dispose(); for (const m of this.ortak.values()) m.dispose(); this.ortak.clear(); this.Ws = []; this.Bs = []; }
 }
-const Q = {}, Q2 = {}, Q3 = {}, UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), V = new THREE.Vector3(), dist2 = e => e.g.position.distanceToSquared(camera.position);
+const YON = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI], Q = {}, Q2 = {}, Q3 = {}, UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), V = new THREE.Vector3(), dist2 = e => e.g.position.distanceToSquared(camera.position);
 /** hikâyeden çıkış: mekânı bellekten atar */
 export function closeStory() { if (!G.story) return; G.story.dispose(); G.story = null; G.groundY = G.floorY = () => 0; G.solids = []; G.colliders = []; if (fall) weather({}); }
 /** Mekânı kurar. sira: başlanacak bölge (0..5) */
@@ -225,13 +230,13 @@ export function openPlaces() {
   showMenu('hikaye', 'HİKÂYE BÖLÜMÜ', 'On mekân, her biri altı bölge: dış alanlar ve içinden geçilen çok katlı binalar. Bir bölgeyi temizleyince sonrakinin kapısı açılır.', '');
   $('yerler').innerHTML = PLACES.map((p, i) => `<li><button data-i="${i}"><img alt="" width="480" height="270" src="./assets/ui/yer${i}-m.webp"><small>${p.tarih}</small><b>${p.name}</b><span>${p.desc}</span><i>${total(i)} düşman</i>${done[i] ? '<em>Tamamlandı</em>' : ''}</button></li>`).join('');
 }
-/** @param yine tanıtım videosu oynatılmaz */
-export async function choose(i, yine) {
+/** @param yine tanıtım videosu oynatılmaz  @param sira başlanacak bölge (0..5) */
+export async function choose(i, yine, sira = 0) {
   if (!yine) tanit(i); const L = PLACES[i], n = ++busy, go = $('go'); showMenu('yer', L.name.toLocaleUpperCase('tr'), `${L.yer}, ${L.tarih}. ${L.desc}`, 'Yükleniyor… %0'); cover('yer' + i); go.disabled = true; go.style.setProperty('--p', 0); tanitimDurum(go.textContent);
   try {
-    if (G.story) closeStory(); await yerAc(L); if (n != busy) return; await yukle(L, [0], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); tanitimDurum(go.textContent); } });
+    if (G.story) closeStory(); await yerAc(L); if (n != busy) return; await yukle(L, sira > 1 ? [(sira >> 1) - 1, sira >> 1] : [0], p => { if (n == busy) { go.textContent = `Yükleniyor… %${Math.round(p * 92)}`; go.style.setProperty('--p', p * .92); tanitimDurum(go.textContent); } });
     if (n != busy) return; go.textContent = 'Mekân kuruluyor…'; tanitimDurum(go.textContent); go.style.setProperty('--p', .96); await new Promise(r => setTimeout(r, 40)); if (n != busy) return;
-    buildPlace(i); prepLimbs(); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); sabitle(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla'; tanitimDurum('Mekân hazır');
+    buildPlace(i, sira); prepLimbs(); menuInfo(); precompile(); await new Promise(r => setTimeout(r, 30)); if (n != busy) return; warm(); sabitle(); await new Promise(r => setTimeout(r, 60)); if (n != busy) return; go.disabled = false; go.textContent = 'Başla'; tanitimDurum('Mekân hazır');
   } catch (e) { console.error('mekân yüklenemedi', e); if (n == busy && G.story) closeStory(); if (n == busy) go.textContent = 'Yüklenemedi: yeniden dene', tanitimDurum('Mekân yüklenemedi'), go.disabled = false, G.state = 'yerHata'; }
 }
 $('yerler').onclick = e => { const b = e.target.closest('button'); if (b) { audio(); choose(+b.dataset.i); } };

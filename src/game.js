@@ -141,13 +141,13 @@ $('kalite').textContent='Görüntü: '+(LOW?'Performans':'Yüksek kalite');$('ka
 b.onclick=()=>{bulanik(!bulanik());try{localStorage.setItem('adaBulanik',bulanik()?'1':'0');}catch(e){}yaz();};}
 $('helpBtn').onclick=()=>help(!$('menu').classList.contains('help'));
 export function showMenu(s,title,text,btn){
- G.state=s;$('mTitle').textContent=title;$('mText').textContent=text;$('go').textContent=btn;$('menu').dataset.s=s;menuInfo();help(false);$('menu').style.display='';menuFx();$('hud').style.display='none';$('menu').scrollTop=0;
+ G.birak?.(); G.state=s;$('mTitle').textContent=title;$('mText').textContent=text;$('go').textContent=btn;$('menu').dataset.s=s;menuInfo();help(false);$('menu').style.display='';menuFx();$('hud').style.display='none';$('menu').scrollTop=0;
  if(!G.story&&(s=='next'||s=='win'||G.level&&(s=='pause'||s=='dead')))gokHazirla(s=='next'?G.level+1:0)?.catch(()=>{}); // düğmelerin götüreceği adanın gökyüzü
  $('restart').hidden=!['pause','dead','next','win'].includes(s);$('go').hidden=s=='hikaye';$('storyBtn').hidden=!['menu','hikaye','yer','bitti'].includes(s)&&!(G.story&&(s=='pause'||s=='dead'));$('storyBtn').textContent=s=='menu'?'Hikâye bölümü':s=='hikaye'?'Ana menü':'Mekânlar';if(s!='hikaye')$('yerler').textContent='';$('touch').style.display='none';P.fire=false;if(G.desk)P.aim=false;G.keys={};
  if(document.pointerLockElement)document.exitPointerLock();
 }
 export function play(){
- $('menu').style.display='none';menuFx();$('hud').style.display='';G.state='play';if(G.desk)lock();else $('touch').style.display='block';
+ G.birak?.(); $('menu').style.display='none';menuFx();$('hud').style.display='';G.state='play';if(G.desk)lock();else $('touch').style.display='block';
 }
 export function lock(){try{renderer.domElement.requestPointerLock()?.catch?.(()=>{});}catch(e){}}
 /* kontroller: [tuşlar, ne yaptığı] */
@@ -159,13 +159,13 @@ const TIP='Kırmızı tüpler vurulunca patlar. Kafadan vuruş 2,5 kat hasar ver
 function showHelp(rows,tip){$('mHelp').innerHTML=rows.map(([k,t])=>`<div><span>${(k==WASD[0]?k.split(' '):[k]).map(x=>`<kbd>${x}</kbd>`).join('')}</span> ${t}</div>`).join('')+`<p>${tip}</p>`;}
 /** Klavye-fare ve dokunmatik düzen arasında geçiş (yalnızca dokunmatik ekranlı cihazda) */
 export function setDesk(v){
- G.desk=v;P.fire=P.aim=false;G.move.x=G.move.y=0;document.body.classList.toggle('desk',v);
+ if(v)G.birak?.(); G.desk=v;P.fire=P.aim=false;G.move.x=G.move.y=0;document.body.classList.toggle('desk',v);
  if(v)showHelp(isTouch?HELP_EDGE:HELP_DESK,TIP+(isTouch?'':' Fare kilitlenmezse basılı tutup sürükle.'));
  else showHelp(HELP_TOUCH,TIP+(Math.min(screen.width,screen.height)>=700?' Klavye bağlıysa WASD ile yürü, trackpad\'de parmağını gezdirerek bak.':' Telefonu yan tutman önerilir.'));
  if(G.state!='play')return;$('touch').style.display=v?'none':'block';if(v)lock();else if(document.pointerLockElement)document.exitPointerLock();
 }
 setDesk(G.desk);
-$('go').onclick=()=>{audio();if(storyGo())return;
+$('go').onclick=()=>{if(G.state=='kayip'){location.reload();return;}audio();if(storyGo())return;
  if(G.state=='menu'){G.score=0;startLevel(G.level);}else if(G.state=='dead'){G.score=0;startLevel(G.level);}
  else if(G.state=='next')startLevel(G.level+1);else if(G.state=='win'){G.score=0;startLevel(0);}
  play();};

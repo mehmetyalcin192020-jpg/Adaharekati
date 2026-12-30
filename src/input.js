@@ -38,7 +38,7 @@ function mouse(e){
 }
 function finger(e){
  fingerAt=e.timeStamp;
- if(e.type=='pointerdown'){fingers.add(e.pointerId);cur.n=0;if(G.desk&&G.state=='play')setDesk(false);}
+ if(e.type=='pointerdown'){if(e.isPrimary&&e.pointerType=='touch')G.birak(); /* ekranda başka parmak yok: kalkışı kaybolmuş eski kayıtlar silinir */fingers.add(e.pointerId);cur.n=0;if(G.desk&&G.state=='play')setDesk(false);}
  else if(e.type!='pointermove')fingers.delete(e.pointerId);
 }
 if(isTouch){
@@ -72,6 +72,9 @@ T.addEventListener('pointermove',e=>{
  const p=lookIds.get(e.pointerId);if(p){look(e.clientX-p.x,e.clientY-p.y,.006);p.x=e.clientX;p.y=e.clientY;}
 });
 let jumpId=null,isleId=null;
+/** Menü açılınca, düzen değişince ve sayfa arkaya geçince parmaklar bırakılmış sayılır. Kalkış olayı kaybolursa hareket çubuğu eski parmağı bekler, karakter sonraki bölümde yürümez */
+G.birak=()=>{if(jumpId!==null)G.keys.Space=false;if(isleId!==null)G.keys.KeyE=false;jumpId=isleId=moveId=null;lookIds.clear();fingers.clear();move.x=move.y=0;P.fire=false;$('knob').style.transform='';};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)G.birak();});
 function up(e){if(e.pointerId===jumpId){jumpId=null;G.keys.Space=false;}if(e.pointerId===isleId){isleId=null;G.keys.KeyE=false;}if(e.pointerId===moveId){moveId=null;move.x=move.y=0;$('knob').style.transform='';}
  if(lookIds.get(e.pointerId)?.fire)P.fire=false;lookIds.delete(e.pointerId);}
-T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);
+for(const t of['pointerup','pointercancel'])addEventListener(t,up);T.addEventListener('lostpointercapture',up);

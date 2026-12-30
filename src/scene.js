@@ -40,7 +40,7 @@ export const sisler = p => { p.layers.set(SIS); if (!LOW) post.sis = p; }; expor
 /** hareket bulanıklığı açık mı */
 export const bulanik = v => { if (v != null) post.S.bulanik = v && !LOW; return post.S.bulanik; };
 /* ayna düzlemi: birikinti varsa durduğu zemin (deniz ondan alçaktadır, aynı resmi okur), yoksa ve su görünüyorsa suyun yüzeyi */
-export const ayna = { su: false, h: 0, k: 0 }; let yans = null, yh = 0, eskiT = 0;
+export const ayna = { su: false, h: 0, k: 0, /** ısınma: true ya da yalnızca hazırlanan bölgenin grubu */ isin: null }; let yans = null, yh = 0, eskiT = 0;
 /** @param gizle yansımaya girmeyen nesneler */
 export function yansimaKur(gizle) { if (LOW) return; yans = createYansima(renderer, scene, camera, [dome, ...gizle]); ayna.yans = yans; post.yansi = (W, H) => yans.resize(W, H); resize(); }
 /* en yakın lambalar: hacimsel ışık */
@@ -49,7 +49,12 @@ function lambalar() {
   const V = post.vol, S = G.story, c = camera.position; if (--lambaK < 0) { lambaK = 12; adaylar.length = 0; if (S) for (const Y of [S.W, S.B]) for (const q of Y?.lamps ?? []) { const d = Math.hypot(q.x - c.x, (q.y - c.y) * 1.6, q.z - c.z); if (d < 30) { q.vd = d; adaylar.push(q); } } adaylar.sort((a, b) => a.vd - b.vd); }
   for (let i = 0; i < 6; i++) { const q = adaylar[i], p = V.lp.value[i]; if (!q) { p.w = 0; continue; } VT.set(q.x, q.y, q.z).applyMatrix4(camera.matrixWorldInverse); const d = VT.length(), son = adaylar[6]?.vd ?? 30, k = THREE.MathUtils.clamp((Math.min(30, son) - d) / 5, 0, 1); p.set(VT.x, VT.y, VT.z, k > 0 ? 3.4 : 0); V.lc.value[i].set(q.c.r, q.c.g, q.c.b).multiplyScalar(k * .0042 * V.yog.value); }
 }
-const VT = new THREE.Vector3();
+const VT = new THREE.Vector3(), sakli = [];
+/* Yansıma ayrı biçimde bir resme çizilir: ekran kartı aynı malzemeleri onun için yeniden hazırlar. Yüklemede yapılmazsa bölümün ilk karesinde görüntü donar */
+function aynaIsit() {
+  sakli.length = 0; if (ayna.isin.isObject3D) for (const o of scene.children) if (o.isGroup && o.visible && o != ayna.isin) { o.visible = false; sakli.push(o); }
+  shadow.atla(true); try { yans.ciz(yh, ayna.k, true); } finally { for (const o of sakli) o.visible = true; renderer.setRenderTarget(null); }
+}
 /** @param hurt düşük can solgunluğu 0..1  @param hit yeni yenen darbenin sarsıntısı 0..1 */
 export function render(time, hurt, hit = 0) {
   grade.time.value = time; grade.hurt.value = hurt; grade.hit.value = hit; cloud.x = time * .011; cloud.y = time * .006;
@@ -57,7 +62,7 @@ export function render(time, hurt, hit = 0) {
   try {
     let ilk = false; if (yans) { ayna.bak?.(renderer); const S = G.story, bir = S && !S.icerde && S.L.ground?.puddle > 0, h = bir ? S.W.ground(camera.position.x, camera.position.z) + .02 : ayna.su ? ayna.h : null; if (h != null) yh = h; ayna.k = h == null ? Math.max(0, ayna.k - dt * 4) : Math.min(1, ayna.k + dt * 4); ilk = yans.ciz(yh, ayna.k); }
     if (!LOW) { const V = post.vol; V.yog.value = (S2 => S2?.icerde ? 2.4 : 1)(G.story); V.time.value = time; V.sh.value = shadow.live.texture; V.sm.value.copy(sun.shadow.matrix); lambalar(); }
-    shadow.atla(ilk); post.render(sunDir, dt);
+    shadow.atla(ilk); post.render(sunDir, dt); if (ayna.isin && yans && !ilk) aynaIsit();
   } finally { shadow.atla(false); cikar(); } info.tri = renderer.info.render.triangles; info.calls = renderer.info.render.calls;
 }
 

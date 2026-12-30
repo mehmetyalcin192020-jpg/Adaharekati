@@ -101,9 +101,14 @@ function update(dt) {
   });
   if (++frameNo % 3 == 0) wallDist = cast(G.solids, camera.position, camera.getWorldDirection(FROM), 1.2)?.distance ?? 9;
 }
-function frame() {
+/* Bir karede çıkan hata oyunu durdurmasın: kare atlanır, sonraki kare yine çizilir. Aynı hata bir kez yazılır */
+const hatalar = new Set(); function hataYaz(e) { const s = String(e?.stack ?? e); if (!hatalar.has(s)) { hatalar.add(s); console.error('kare hatası', e); } }
+const dene = (f, dt) => { try { f(dt); } catch (e) { hataYaz(e); } }, hikaye = dt => G.story.update(dt), BAK = { x: 0, y: 0 };
+const elde = dt => { BAK.x = P.lookX; BAK.y = P.lookY; updateGun(dt, BAK, wallDist); updateEffects(dt, renderer.domElement.height); };
+function frame() { requestAnimationFrame(frame); try { ciz(); } catch (e) { hataYaz(e); } }
+function ciz() {
   const t0 = performance.now(), raw = clock.getDelta(), dt = Math.min(raw, .05), run = G.state != 'pause'; G.time += dt; sur(dt);
-  updateLook(dt); if (G.state == 'play') update(dt);
+  updateLook(dt); if (G.state == 'play') dene(update, dt); // düşman ya da olay hatası kamerayı ve çizimi durdurmaz
   updateSea(G.time); wind.time.value = G.time; updateFronds(dt);
 
   if (run) updateRecoil(dt); 
@@ -112,25 +117,30 @@ function frame() {
   camera.rotation.set(clamp(P.pitch + RC.p + RC.punch.x * .5 + Math.sin(t * 61) * q + rand(-1, 1) * RC.rattle, -1.5, 1.5), P.yaw + RC.y + Math.cos(t * 53) * q + rand(-1, 1) * RC.rattle * .7, RC.tilt.x * .5 + Math.sin(t * 47) * q * .6 + (G.story?.egim ?? 0));
   const fov = P.aim && P.reload <= 0 ? 48 : P.jet > 0 ? 88 : P.sprint ? 79 : 75; baseFov += (fov - baseFov) * (1 - Math.exp(-dt * 14)); camera.fov = baseFov + RC.fov.x; camera.updateProjectionMatrix();
   P.kick = Math.max(0, P.kick - dt * 9);
-  if (run) { updateGun(dt, { x: P.lookX, y: P.lookY }, wallDist); updateEffects(dt, renderer.domElement.height); }
+  if (run) dene(elde, dt);
   P.lookX = P.lookY = 0;
-  updateHud(dt);
-  camera.updateMatrixWorld(); updateTiers(camera); G.story?.update(dt); camera.updateMatrixWorld(); // çizim listeleri bu karenin kadrajıyla kurulur: hızlı dönüşte kenar boş kalmaz
+  dene(updateHud, dt);
+  camera.updateMatrixWorld(); updateTiers(camera); if (G.story) dene(hikaye, dt); camera.updateMatrixWorld(); // çizim listeleri bu karenin kadrajıyla kurulur: hızlı dönüşte kenar boş kalmaz
   if (!G.uyku) if (menuEl.style.display == 'none' || G.state == 'pause' || G.state == 'dead') { followSun(); render(G.time, P.hp < 30 && G.state == 'play' ? 1 - P.hp / 30 : 0, P.hurt); adapt(raw * 1000); } // ana menünün kapağı ekranı bütünüyle örter: arkası çizilmez
   const ms = performance.now() - t0; fps(raw * 1000, ms, menuEl.style.display == 'none'); kare(raw * 1000, ms);
-  requestAnimationFrame(frame);
 }
 const menuEl = $('menu'); let baseFov = 75, ready = false;
 
 /* yeniden yayınlanınca bölümü koru */
 const hot = window.claude?.hot;
+/* Cihaz bellek darlığında ekran kartı bağlantısını kesebilir: görüntü son karede donar. Oyuncuya söylenir, sayfa yenilenince aynı bölgeden sürer */
+const KALAN = 'adaKalan'; renderer.domElement.addEventListener('webglcontextlost', () => {
+  try { sessionStorage.setItem(KALAN, JSON.stringify(G.story ? { yer: G.story.L.id, sira: G.story.sira } : { ada: G.level })); } catch (e) {}
+  showMenu('kayip', 'GÖRÜNTÜ KESİLDİ', 'Cihaz ekran kartı belleğini geri aldı. Yenile, kaldığın bölgeden sür. Sık olursa menüden Performans görüntüsünü seç.', 'Yenile ve devam et');
+});
+function surdur() { let k = null; try { k = JSON.parse(sessionStorage.getItem(KALAN)); sessionStorage.removeItem(KALAN); } catch (e) {} return k; }
 hot?.snapshot?.(() => ({ level: G.level, score: G.score }));
 function boot(d) {
-  G.level = d?.level || 0; G.score = d?.score || 0; if (G.state == 'menu') menuInfo(); buildLevel(G.level); camera.position.set(0, 1.7, 0);
-  G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); later(); requestAnimationFrame(frame);
+  const k = surdur(); G.level = d?.level || k?.ada || 0; G.score = d?.score || 0; if (G.state == 'menu') menuInfo(); buildLevel(G.level); camera.position.set(0, 1.7, 0);
+  G.colliders = G.colliders.filter(c => Math.hypot(c.x, c.z) > c.r + 1); warm(); clock.getDelta(); ready = true; prepLimbs(); later(); requestAnimationFrame(frame); if (k?.yer != null) choose(k.yer, true, k.sira);
 }
 yansimaKur([sea, gun]); menuInfo(); const go = $('go'), label = go.textContent; go.disabled = true; go.textContent = 'Yükleniyor… %0';
 suzgec(Math.min(16, renderer.capabilities.getMaxAnisotropy())); loadAssets(p => { go.textContent = `Yükleniyor… %${Math.round(p * 100)}`; go.style.setProperty('--p', p); }, Math.min(8, renderer.capabilities.getMaxAnisotropy()), early).then(() => {
-  loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); go.disabled = false; go.textContent = label;
+  loadGun(); hot?.ready ? hot.ready(boot) : boot(hot?.data); if (G.state == 'yer') return; go.disabled = false; go.textContent = label;
 }).catch(e => { console.error('oyun dosyaları yüklenemedi', e); go.textContent = 'Yüklenemedi: sayfayı yenile'; });
 window.__game = { ready: () => ready, audio, P, G, RC, camera, scene, renderer, spawn, get state() { return G.state; }, get enemies() { return G.enemies; }, startLevel, startWave, explode, blast, throwNade, swapGun, react: reactHit, fx: { blood, groundBlood }, choose, buildPlace, bolgeAc, canSee, ray, shadowDirty, doku, havuz, cast, uyuyan, adaDokulari, home, view, render, golge: shadow, ayna, post };

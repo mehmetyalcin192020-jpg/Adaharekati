@@ -128,7 +128,12 @@ Görüntüyü değiştirmeden işi azaltan kurallar; yeni kod yazarken bozulmama
 - Durağan bir nesne yer değiştirir, eklenir ya da kalkarsa `shadowDirty()` çağrılır; bir olay sürerken gölge zaten bütünüyle yenilenir (`story.oynak`).
 - `O.model(...)` ile konan olay nesneleri uzaklık basamaklarını kendiliğinden kullanır (`kademe`). Ağ kopyalanıp ölçeklenirse `userData.bas` içindeki ölçüler de çarpılmalı, silinirse nesne her uzaklıkta tam ağla çizilir.
 - Malzeme `clone()` ile çoğaltılırsa `dress` yeniden çağrılmalı: kopya gölgelendirici ekini taşımaz, hem farklı görünür hem de oyunun ortasında derlenir.
+- Yansıma geçişi ayrı bir hedefe çizilir, malzemelerin ekran kartındaki hâli orada başkadır. Isınma onu da bir kez çizer (`ayna.isin`); atlanırsa ilk karelerde takılma olur.
 - Her karede çalışan kodda yeni vektör ya da dizi açılmaz.
+- Bir karede çıkan hata döngüyü durdurmaz: kare atlanır, hata konsola bir kez yazılır (`main.js`, `frame`).
+- Parmak olayları kaybolabilir; menü açılıp kapanırken `G.birak()` hareket çubuğunu ve tuşları sıfırlar.
+- Kayıt noktasında doğunca önü kapalıysa oyuncu en yakın açık yöne döner (`story.js`, `acikYon`).
+- Ekran kartı bağlantısı koparsa bildirim çıkar, sayfa yenilenince aynı bölge açılır.
 - Sonucu görmek için ana menü > "Hız ölçümü".
 
 ### Görüntü geçişleri

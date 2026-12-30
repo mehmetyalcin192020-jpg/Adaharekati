@@ -32,9 +32,9 @@ export function createYansima(renderer, scene, camera, gizle) {
   rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.enable(SIS); cam.layers.enable(YANS);
   return {
     rt, cam, resize(W, H) { rt.setSize(W >> 1, H >> 1); },
-    /** @param h ayna düzleminin yüksekliği  @param k gücü 0..1 (0: çizilmez) */
-    ciz(h, k) {
-      yansU.yA.value = k; view.yans = k > 0; if (!(k > 0)) return false; const a = camera.matrixWorld.elements, b = cam.matrixWorld.elements;
+    /** @param h ayna düzleminin yüksekliği  @param k gücü 0..1 (0: çizilmez)  @param isin ısınma: gücü 0 olsa da çizilir, ekrandaki görüntüyü değiştirmez */
+    ciz(h, k, isin) {
+      yansU.yA.value = k; view.yans = k > 0; if (!(k > 0) && !isin) return false; const a = camera.matrixWorld.elements, b = cam.matrixWorld.elements;
       for (let i = 0; i < 16; i++) b[i] = a[i]; for (const i of [1, 9, 4, 6]) b[i] = -a[i]; b[13] = 2 * h - a[13]; cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.projectionMatrix.copy(camera.projectionMatrix); cam.near = camera.near; cam.far = camera.far;
       /* yakın kesme düzlemi suyun yüzeyine yatırılır: suyun altındakiler resme girmez */
       VI.copy(cam.matrixWorld).transpose(); N.set(0, 1, 0, .03 - h).applyMatrix4(VI); const p = cam.projectionMatrix.elements; Q.set((Math.sign(N.x) + p[8]) / p[0], (Math.sign(N.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); N.multiplyScalar(2 / N.dot(Q)); p[2] = N.x; p[6] = N.y; p[10] = N.z + 1; p[14] = N.w; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
